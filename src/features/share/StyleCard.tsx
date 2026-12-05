@@ -136,7 +136,9 @@ async function renderCard(look: Look): Promise<Blob> {
 
 const sig = (look: Look) => SLOTS.map((s) => look.slots[s] ?? "").join("|") + look.title;
 /** Editorial cards already drawn in this visit, so reopening a look does not draw it again. */
-const drawn = new Map<string, Blob>();
+type Illustration = { blob: Blob; checked: boolean };
+const drawn = new Map<string, Illustration>();
+const privateSite = import.meta.env.MODE === "sites";
 
 async function blobToJpeg(blob: Blob, maxEdge = 1024): Promise<string> {
   const bmp = await createImageBitmap(blob);
@@ -152,7 +154,7 @@ const hex = (rgb: string) =>
   "#" + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("").toUpperCase();
 
 /** The Editorial: Gemini art-directs and draws a card from the same real pieces. Takes about half a minute. */
-async function drawEditorial(look: Look, signal: AbortSignal): Promise<Blob> {
+async function drawEditorial(look: Look, signal: AbortSignal): Promise<Illustration> {
   const ids = SLOTS.map((s) => look.slots[s]).filter(Boolean) as string[];
   const rows = (await db.items.bulkGet(ids)).filter(Boolean);
   if (rows.length !== ids.length) throw new Error("A piece in this look is no longer in the closet");
@@ -175,7 +177,7 @@ async function drawEditorial(look: Look, signal: AbortSignal): Promise<Blob> {
     });
   }
   const slots = Object.fromEntries(SLOTS.map((s) => [s, look.slots[s] ?? null]));
-  const image = await editorialCard(
+  const card = await editorialCard(
     {
       look: { title: look.title.slice(0, 80), mood: look.mood?.slice(0, 120), rationale: look.rationale?.slice(0, 600), slots },
       items,
@@ -183,7 +185,7 @@ async function drawEditorial(look: Look, signal: AbortSignal): Promise<Blob> {
     },
     signal,
   );
-  return dataUrlToBlob(image);
+  return { blob: await dataUrlToBlob(card.image), checked: (card.meta?.passedChecks ?? 0) > 0 };
 }
 
 type Kind = "diary" | "editorial";
@@ -193,6 +195,7 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
   const [kind, setKind] = useState<Kind>("diary");
   const [failed, setFailed] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  const [editorialNote, setEditorialNote] = useState("");
   const [run, setRun] = useState(0);
   const slug = look.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
 
@@ -217,7 +220,8 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
     let live = true;
     const ctrl = new AbortController();
     const key = sig(look);
-    const show = (blob: Blob) => {
+    const show = ({ blob, checked }: Illustration) => {
+      setEditorialNote(checked ? "" : "Check the illustration against your pieces before sharing.");
       url = URL.createObjectURL(blob);
       setCards((c) => ({ ...c, editorial: { url: url!, file: new File([blob], `${slug}-wearly-editorial.jpg`, { type: blob.type || "image/jpeg" }) } }));
       // Bring the new card forward unless the person has already picked which one to look at.
@@ -226,15 +230,17 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
     const cached = run === 0 ? drawn.get(key) : undefined;
     if (cached) {
       show(cached);
-      return;
+      return () => { if (url) URL.revokeObjectURL(url); };
     }
+    if (privateSite && run === 0) return;
+    setEditorialNote("");
     setDrawing(true);
     drawEditorial(look, ctrl.signal)
       .then((blob) => {
         drawn.set(key, blob);
         if (live) show(blob);
       })
-      .catch(() => {})
+      .catch(() => { if (live && privateSite) setEditorialNote("The illustration did not finish. Your photo layout is ready to save."); })
       .finally(() => {
         if (live) setDrawing(false);
       });
@@ -272,9 +278,20 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
             </figure>
           )}
         </div>
+        {privateSite && editorialNote && <p className="meta card-note" role="status">{editorialNote}</p>}
         {card && (
           <div className="step-foot card-foot">
-            {!drawing && (
+            {privateSite && !drawing && (
+              <button type="button" className="quiet" onClick={() => setRun(n => n + 1)}>
+                {cards.editorial ? "Illustrate again" : "Illustrate this look"}
+              </button>
+            )}
+            {privateSite && cards.editorial && cards.diary && !drawing && (
+              <button type="button" className="quiet" onClick={() => setKind(kind === "diary" ? "editorial" : "diary")}>
+                {kind === "diary" ? "See illustration" : "See photos"}
+              </button>
+            )}
+            {!privateSite && !drawing && (
               <IconButton name="rotate" label="Sketch another version" size={20} onClick={() => setRun((n) => n + 1)} />
             )}
             <a className="ico" href={card.url} download={card.file.name} aria-label="Save image">

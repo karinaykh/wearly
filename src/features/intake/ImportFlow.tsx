@@ -213,7 +213,7 @@ export function ImportFlow({
                 {elapsed < 25 ? "Finding your pieces…" : "Still working…"} <span>{elapsed}s</span>
               </p>
             </div>
-            <p className="meta disclosure">Photos are sent to Google's Gemini to identify the pieces.</p>
+            <p className="meta disclosure">{import.meta.env.MODE === "sites" ? "Photos are sent to OpenAI to identify the pieces." : "Photos are sent to Google's Gemini to identify the pieces."}</p>
           </>
         )}
 

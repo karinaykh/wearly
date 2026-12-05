@@ -77,9 +77,8 @@ const post = (url: string, body: unknown, signal?: AbortSignal) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
 /** The editorial Style Card: Gemini writes a creative brief for the look, then draws the card from the real pieces. */
-export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<string> {
+export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<{ image: string; meta?: { passedChecks?: number } }> {
   const brief = await parse<Record<string, unknown>>(await post("/api/editorial/brief", req, signal));
   const { meta: _meta, ...rest } = brief;
-  const card = await parse<{ image: string }>(await post("/api/editorial/card", { ...req, brief: rest, count: 1 }, signal));
-  return card.image;
+  return parse<{ image: string; meta?: { passedChecks?: number } }>(await post("/api/editorial/card", { ...req, brief: rest, count: 1 }, signal));
 }

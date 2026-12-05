@@ -1,5 +1,17 @@
 # wearly.
 
+## Private OpenAI pilot
+
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The Diary card lays out your own photos on the device. **Illustrate this look** requests one AI illustration. You can switch back to the photos or save either version.
+
+The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
+
+Run `npm ci`, `npm run build` and `npm start` for the private build. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture needs FFmpeg with the flite filter.
+
+## Original hackathon demo
+
+The following describes the Gemini entry on `main`. The pilot branch also retains its original client and server as `npm run dev:demo`, `npm run build:demo` and `npm run start:demo`.
+
 **Your closet, endless looks.** Wearly is a personal AI stylist that works only with clothes you actually own. Photograph your pieces, and Gemini finds each one, tidies it into a clean catalogue image, and then composes, restyles and presents outfits from that real closet.
 
 Built for JustBuildLah with Gemini 4 (Singapore, 5 December 2026).

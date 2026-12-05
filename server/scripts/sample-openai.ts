@@ -1,4 +1,4 @@
-// Run from the repo with: npx tsx server/scripts/sample-openai.ts [--fixtures-only | --media]
+// Run from the repo with: npx tsx server/scripts/sample-openai.ts [--fixtures-only | --media | --voice-only]
 // --media adds one cleanup, one editorial render and a short synthetic dictation (requires ffmpeg with flite).
 // For a Cloud HTTP secret, use a Node runtime with NODE_USE_ENV_PROXY=1.
 import assert from "node:assert/strict";
@@ -44,13 +44,22 @@ async function post(label: string, model: string, endpoint: Endpoint, body: stri
     body,
   });
   console.log(label, model, "HTTP", result.status, Math.round((Date.now() - start) / 100) / 10, "seconds");
-  if (!result.ok) throw new Error(`${label}: OpenAI returned HTTP ${result.status}`);
+  if (!result.ok) {
+    const failure = await result.json().catch(() => null) as { error?: { code?: string; param?: string; message?: string } } | null;
+    const error = failure?.error;
+    const parameter = String(error?.param ?? "").replace(/[^a-z0-9_.\[\]-]/gi, "").slice(0,100);
+    const code = String(error?.code ?? "").replace(/[^a-z0-9_-]/gi, "").slice(0,80);
+    // These requests only contain bundled sample data. Avoid echoing rejected values or headers.
+    const detail = result.status === 400 ? String(error?.message ?? "").replaceAll(key, "[redacted]")
+      .replace(/sk-[\w*.-]+/gi, "[redacted]").replace(/[a-zA-Z0-9+/=]{40,}/g, "[omitted]").slice(0,300) : "";
+    throw new Error([`${label}: OpenAI returned HTTP ${result.status}`, code, parameter, detail].filter(Boolean).join(" "));
+  }
   return result.json();
 }
 
 async function response(label: string, model: string, instructions: string, content: Input[]): Promise<unknown> {
   const body = JSON.stringify({
-    model, instructions, input: [{ role: "user", content }], store: false,
+    model, instructions, input: [{ role: "user", content: [...content, text("Return the specified JSON object.")] }], store: false,
     reasoning: { effort: "low" }, text: { format: { type: "json_object" } },
   });
   const payload = z.object({
@@ -157,19 +166,32 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
     "Compare the reference photos with the last image. Set complete to true only if each garment appears once, whole. Set letteringOk to true only if the title and notes appear once with no stray text. Return those two booleans in a JSON object.",
     [...refs, text("Allowed title and notes: " + JSON.stringify(allowedText)), photo(artJpeg)]));
 
-  const wav = join(output, "dictation.wav");
-  await promisify(execFile)("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i",
-    "flite=text=Swap only my shoes", "-ar", "16000", "-ac", "1", wav]);
-  const speech = new FormData();
-  const transcriber = process.env.OPENAI_TRANSCRIPTION_MODEL || "gpt-transcribe";
-  speech.set("model", transcriber);
-  speech.set("file", new Blob([new Uint8Array(await readFile(wav))], { type: "audio/wav" }), "dictation.wav");
-  const transcript = z.object({ text: z.string() }).parse(await post("Dictation", transcriber, "audio/transcriptions", speech));
-  assert.equal(transcript.text.toLowerCase().replace(/[^a-z ]/g, "").trim(), "swap only my shoes", "Dictation mismatch");
+  await checkDictation(output);
   console.log("Media checks passed. Outputs:", output);
 }
 
-if (!process.argv.includes("--fixtures-only")) {
+async function checkDictation(output: string) {
+  const spoken = "Please change my shoes and keep the rest of the outfit the same.";
+  const recording = join(output, "dictation.webm");
+  await promisify(execFile)("ffmpeg", [
+    "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", `flite=voice=slt:text=${spoken}`,
+    "-af", "adelay=150,apad=pad_dur=0.25", "-ar", "48000", "-ac", "1", "-c:a", "libopus", recording,
+  ]);
+  const speech = new FormData();
+  const transcriber = process.env.OPENAI_TRANSCRIPTION_MODEL || "gpt-transcribe";
+  speech.set("model", transcriber);
+  speech.set("prompt", "A brief spoken instruction in a wardrobe styling app. Transcribe in the original language.");
+  speech.set("languages[]", "en");
+  speech.set("file", new Blob([new Uint8Array(await readFile(recording))], { type: "audio/webm" }), "dictation.webm");
+  const transcript = z.object({ text: z.string() }).parse(await post("Dictation", transcriber, "audio/transcriptions", speech));
+  const normalize = (s: string) => s.toLowerCase().replace(/[^a-z ]/g, "").trim();
+  assert.equal(normalize(transcript.text), normalize(spoken), "Dictation mismatch");
+  console.log("Browser-format dictation matched the spoken instruction");
+}
+
+if (process.argv.includes("--voice-only")) {
+  await checkDictation(await mkdtemp(join(tmpdir(), "wearly-voice-")));
+} else if (!process.argv.includes("--fixtures-only")) {
   const coord = z.number().int().min(0).max(1000);
   const detections = z.object({ items: z.array(z.object({
     category: z.string(), box2d: z.tuple([coord, coord, coord, coord]),

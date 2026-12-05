@@ -214,6 +214,11 @@
   gap: var(--s6);
 }
 
+.card-note {
+  text-align: center;
+  margin: var(--s2) var(--s4);
+}
+
 /* Garment page */
 .garment {
   display: flex;
