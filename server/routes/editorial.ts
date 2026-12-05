@@ -16,7 +16,9 @@ const P10 = fs.readFileSync(path.resolve(__dirname, "../prompts/p10.md"), "utf8"
 export const editorialRouter = Router();
 editorialRouter.post("/brief", (req, res) => editorialBrief(req.body, res, { model: reasoningModel(), generateJson }, P09));
 
-export const buildCardParts = (body: CardRequest) => cardParts(body, P10);
+const legacyLayout = 'Overrides (these take precedence over the typography and wordmark guidance above): 1. Title: write the outfit title by hand in the same neat, thin pen script as the notes, like a diary heading, in soft black, on one line, only about twice the size of the notes. No serif or printed headline. 2. Do not draw the wearly wordmark, any logo or any footer text. The application adds its own logo below the artwork. 3. The palette is empty, so draw no colour swatches. 4. Layout: first place all the garments, each one whole and fully inside the page with a clear margin on all four sides. No garment may touch or run off any edge, and none may be cut in half. Scale the garments down if that is what it takes to fit them all. 5. Text: print each annotation exactly once and no words other than the title and the annotations. Never print labels such as hero, items, palette or mood. 6. The page is one flat sheet that fills the whole image edge to edge: no notebook, paper edge, shadow, border lines, frame or coloured background around it.';
+
+export const buildCardParts = (body: CardRequest) => cardParts(body, P10, legacyLayout);
 
 /** Small copies of the garment photos for the checker: it needs shapes, not detail, and small inputs are faster. */
 export async function judgeContext(body: CardRequest): Promise<Part[] | null> {

@@ -76,9 +76,21 @@ export interface CardRequest {
 const post = (url: string, body: unknown, signal?: AbortSignal) =>
   fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
 
-/** The editorial Style Card: Gemini writes a creative brief for the look, then draws the card from the real pieces. */
-export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<{ image: string; meta?: { passedChecks?: number } }> {
-  const brief = await parse<Record<string, unknown>>(await post("/api/editorial/brief", req, signal));
-  const { meta: _meta, ...rest } = brief;
-  return parse<{ image: string; meta?: { passedChecks?: number } }>(await post("/api/editorial/card", { ...req, brief: rest, count: 1 }, signal));
+interface CardResult {
+  image: string;
+  meta?: { passedChecks?: number; photoLayouts?: number };
+}
+
+/** Make a card with the actual garment photos and the approved editorial notes. */
+export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<CardResult> {
+  const response = await parse<{ creativeDirection: string; publicOccasionLabel: string | null;
+    annotations: { itemId: string; text: string }[] }>(await post("/api/editorial/brief", req, signal));
+  const { creativeDirection, annotations, publicOccasionLabel } = response;
+  const brief = { creativeDirection, annotations, publicOccasionLabel };
+  let layoutGuide: string | undefined;
+  if (import.meta.env.MODE === "sites") {
+    const { photoLayout } = await import("../features/share/photoLayout");
+    layoutGuide = await photoLayout(req, annotations).catch(() => undefined);
+  }
+  return parse<CardResult>(await post("/api/editorial/card", { ...req, brief, layoutGuide, count: 1 }, signal));
 }

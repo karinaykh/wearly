@@ -12,7 +12,7 @@ The owner approved an owner-only ChatGPT Site on a separate branch and asked to 
 | Tidy garment photos | Image Edits | `gpt-image-2.6-flare` tidied the sample top. The reference comparison with Terra checked its colour, silhouette and pleats. The original remains usable if production tidying fails. |
 | Editorial notes | Responses | `gpt-6.2-sol` wrote a brief and garment-linked notes. Existing note-length, ID and copy filters apply. |
 | Editorial illustration | Image Edits | `gpt-image-2.6-sunburst` used the selected garment references. A person explicitly requests each illustration. Code adds the swatches and wordmark. |
-| Quality check | Responses | `gpt-6.1-terra` compares the card to its references and allowed lettering. A geometric edge test checks the margins. A best-effort image is labelled for personal review. |
+| Quality check | Responses | `gpt-6.1-terra` compares the card to its references and allowed lettering. A geometric edge test checks the margins. The private client supplies a photo layout. A failed check returns that layout and its original garment photos. Older clients without a guide can review a best-effort image. |
 | Spoken instructions | Audio Transcriptions | `gpt-transcribe` returned the longer synthetic WebM/Opus instruction accurately. A very short synthetic command was initially empty or misheard. Device microphone recording still needs an on-device check. |
 
 ## API and privacy choices

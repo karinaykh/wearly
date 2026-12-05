@@ -27,7 +27,7 @@ export function imagePart(url: string): Part {
   return { inlineData: { mimeType: match[1], data: match[2] } };
 }
 
-export function openAI(env: ModelSettings, requestSignal: AbortSignal) {
+export function openAI(env: ModelSettings, requestSignal: AbortSignal | undefined) {
   const vision = env.OPENAI_VISION_MODEL || "gpt-6.1-terra";
   const model = env.OPENAI_STYLING_MODEL || "gpt-6.2-sol";
   const cleanup = env.OPENAI_CLEANUP_MODEL || "gpt-image-2.6-flare";
@@ -38,14 +38,37 @@ export function openAI(env: ModelSettings, requestSignal: AbortSignal) {
     if (!env.OPENAI_API_KEY) throw new ApiProblem(503, "ai_not_configured", "The Site owner can enable the stylist in Wearly’s secret settings.");
     const headers = new Headers({ Authorization: "Bearer " + env.OPENAI_API_KEY });
     if (typeof body === "string") headers.set("Content-Type", "application/json");
-    const response = await fetch("https://api.openai.com/v1/" + endpoint, {
-      method: "POST", headers, body, redirect: "error",
-      signal: AbortSignal.any([requestSignal, AbortSignal.timeout(timeout)]),
-    });
-    if (response.status === 429) throw new ApiProblem(503, "ai_busy", "The stylist is busy. Give it a moment and try again.", true);
-    if (response.status === 401 || response.status === 403) throw new ApiProblem(503, "ai_not_configured", "The Site owner needs to check Wearly’s OpenAI key and model access.");
-    if (!response.ok) throw new ApiProblem(502, "ai_unavailable", "The stylist couldn’t finish that just now. Please try again.", true);
-    return response.json();
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    const timer = setTimeout(cancel, timeout);
+    if (requestSignal?.aborted) cancel();
+    else requestSignal?.addEventListener("abort", cancel, { once: true });
+    try {
+      const response = await fetch("https://api.openai.com/v1/" + endpoint, {
+        // Handle 3xx as a failed response so the Worker never forwards the credential.
+        method: "POST", headers, body, redirect: "manual", signal: controller.signal,
+      });
+      if (!response.ok) {
+        // Keep credentials, raw provider messages and user inputs out of the logs.
+        const error = await response.json().catch(() => null) as { error?: { code?: string } } | null;
+        const knownCodes = ["model_not_found", "invalid_api_key", "insufficient_quota", "rate_limit_exceeded",
+          "invalid_value", "unsupported_parameter", "unsupported_country_region_territory", "billing_hard_limit_reached"];
+        const code = knownCodes.find(c => c === error?.error?.code) ?? "upstream_error";
+        console.warn(`[openai] ${endpoint} status=${response.status} code=${code}`);
+        if (response.status === 429) throw new ApiProblem(503, "ai_busy", "The stylist is busy. Give it a moment and try again.", true);
+        if (response.status === 401 || response.status === 403 || code === "model_not_found") {
+          throw new ApiProblem(503, "ai_not_configured", "The Site owner needs to check Wearly’s OpenAI key and model access.");
+        }
+        throw new ApiProblem(502, "ai_unavailable", "The stylist couldn’t finish that just now. Please try again.", true);
+      }
+      return await response.json();
+    } catch (error) {
+      if (!(error instanceof ApiProblem)) console.warn(`[openai] ${endpoint} ${controller.signal.aborted ? "cancelled" : "transport_or_body_error"}`);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      requestSignal?.removeEventListener("abort", cancel);
+    }
   }
 
   const generateJson: Stylist["generateJson"] = async ({ system, parts, label, timeoutMs }) => {

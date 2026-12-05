@@ -2,7 +2,7 @@
 
 ## Private OpenAI pilot
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The Diary card lays out your own photos on the device. **Illustrate this look** requests one AI illustration. You can switch back to the photos or save either version.
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The Diary card arranges the real garment photos on an ivory page with handwritten notes, a palette and signature. It is made on the device. **Illustrate this look** arranges the garment photos in an editorial collage with handwritten notes, then requests one AI rendering using that composition as a guide. If the illustration fails the garment or lettering checks, Wearly delivers the photo collage. You can switch back to the photos or save either version.
 
 The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
 

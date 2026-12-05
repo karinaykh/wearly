@@ -22,15 +22,20 @@ const brief = { creativeDirection: "Soft page with a mustard centre.", annotatio
 const flatArt = await sharp({ create: { width: 240, height: 300, channels: 3, background: "#faf9f6" } }).jpeg().toBuffer();
 const garment = await readFile(new URL(top.id + ".jpg", fixtures));
 let imageCalls = 0;
+let rejectArtwork = false;
 if (!live) globalThis.fetch = async (endpoint, options) => {
   const path = new URL(endpoint).pathname;
   assert.equal(new URL(endpoint).origin, "https://api.openai.com");
-  assert.equal(options.redirect, "error");
+  assert.equal(options.redirect, "manual");
   if (path === "/v1/images/edits") {
     imageCalls++;
     const form = options.body;
     assert.equal(form.get("n"), "1");
     assert.ok(form.getAll("image[]").every(b => b instanceof Blob && b.size));
+    if (rejectArtwork) {
+      assert.equal(form.getAll("image[]").length, 5, "Four garment photos and one layout guide");
+      assert.match(form.get("prompt"), /Final attachment: layout guide/);
+    }
     const image = form.get("model").endsWith("flare") ? garment : flatArt;
     return Response.json({ data: [{ b64_json: image.toString("base64") }] });
   }
@@ -50,7 +55,7 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     const next = styling.mode === "revise" ? { ...slots, shoes: "sample_shoes_01" } : slots;
     result = { status: "success", looks: [{ title: "Mustard After Dark", slots: next }] };
   } else if (user[0].text?.startsWith("Final outfit snapshot:")) result = brief;
-  else if (user[0].text?.startsWith("Allowed title")) result = { cards: [{ incomplete: [], textOk: true, flatPage: true }] };
+  else if (user[0].text?.startsWith("Allowed title")) result = { cards: [{ incomplete: rejectArtwork ? [top.name] : [], textOk: true, flatPage: true }] };
   else result = { status: "accepted", imageType: "catalogue", reasonCode: null, items: [
     { ...top, box2d: [40, 120, 920, 900], displayRotationDegrees: 90 }, { ...bag, box2d: [0, 100, 900, -20] },
   ] };
@@ -109,6 +114,18 @@ try {
     assert(Math.abs(swatch[0] - 231) + Math.abs(swatch[1] - 171) + Math.abs(swatch[2] - 51) < 12);
     assert.equal(drawing.meta.passedChecks, 1);
     assert.equal(imageCalls, 2, "Only one cleanup and one editorial render were requested");
+    const guided = { ...cardRequest, brief: notes, count: 1 };
+    const invalidGuide = "data:image/jpeg;base64," + flatArt.toString("base64");
+    assert.equal((await call("/api/editorial/card", { ...guided, layoutGuide: invalidGuide })).status, 400);
+    assert.equal(imageCalls, 2);
+    const guide = await sharp({ create: { width: 1080, height: 1350, channels: 3, background: "#96341e" } }).jpeg().toBuffer();
+    rejectArtwork = true;
+    const fallback = await ok("/api/editorial/card", { ...guided, layoutGuide: "data:image/jpeg;base64," + guide.toString("base64") });
+    assert.equal(fallback.meta.passedChecks, 0);
+    assert.equal(fallback.meta.photoLayouts, 1);
+    assert.equal(imageCalls, 3, "An incomplete blazer must not trigger another paid render");
+    const guidePixel = await sharp(Buffer.from(fallback.image.split(",")[1], "base64")).extract({ left: 100, top: 100, width: 1, height: 1 }).raw().toBuffer();
+    assert(Math.abs(guidePixel[0]-150) + Math.abs(guidePixel[1]-52) + Math.abs(guidePixel[2]-30) < 12);
     const audio = new FormData();
     audio.set("audio", new Blob(["fixture"], { type: "audio/webm" }), "sample.webm");
     assert.equal((await ok("/api/voice", audio)).text, "Please change my shoes.");

@@ -1,3 +1,4 @@
+import { swatchHex } from "../../../shared/garmentPixels.ts";
 import { useEffect, useState } from "react";
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
 import { db } from "../../db/db";
@@ -17,10 +18,14 @@ const PANEL = "#F2F0ED";
 const BLUSH = "#E9B9C5";
 
 /**
- * The Diary Edit: a deterministic 1080x1350 card built from the look's real garment images.
+ * The Diary Edit is built from the look's real garment images.
  * No image model is involved, so every piece on the card is exactly the piece in the closet.
  */
 async function renderCard(look: Look): Promise<Blob> {
+  if (privateSite) {
+    const { photoCard } = await import("./photoLayout");
+    return photoCard(await requestForLook(look));
+  }
   await Promise.all([
     document.fonts.load('italic 500 92px "Cormorant Garamond"'),
     document.fonts.load('500 46px "Cormorant Garamond"'),
@@ -134,9 +139,9 @@ async function renderCard(look: Look): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("render failed"))), "image/png"));
 }
 
-const sig = (look: Look) => SLOTS.map((s) => look.slots[s] ?? "").join("|") + look.title;
+const sig = (look: Look) => JSON.stringify([look.title, look.heroItemId ?? null, ...SLOTS.map(s => look.slots[s] ?? null)]);
 /** Editorial cards already drawn in this visit, so reopening a look does not draw it again. */
-type Illustration = { blob: Blob; checked: boolean };
+type Illustration = { blob: Blob; checked: boolean; photoLayout: boolean };
 const drawn = new Map<string, Illustration>();
 const privateSite = import.meta.env.MODE === "sites";
 
@@ -150,11 +155,8 @@ async function blobToJpeg(blob: Blob, maxEdge = 1024): Promise<string> {
   bmp.close();
   return canvas.toDataURL("image/jpeg", 0.88);
 }
-const hex = (rgb: string) =>
-  "#" + (rgb.match(/\d+/g) ?? []).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("").toUpperCase();
-
-/** The Editorial: Gemini art-directs and draws a card from the same real pieces. Takes about half a minute. */
-async function drawEditorial(look: Look, signal: AbortSignal): Promise<Illustration> {
+/** Use the same references, palette and hero for the local photo card and the optional AI rendering. */
+async function requestForLook(look: Look): Promise<CardRequest> {
   const ids = SLOTS.map((s) => look.slots[s]).filter(Boolean) as string[];
   const rows = (await db.items.bulkGet(ids)).filter(Boolean);
   if (rows.length !== ids.length) throw new Error("A piece in this look is no longer in the closet");
@@ -162,11 +164,12 @@ async function drawEditorial(look: Look, signal: AbortSignal): Promise<Illustrat
   const palette: string[] = [];
   for (const row of rows) {
     const item = row!;
-    palette.push(hex((await getCutout(item)).colour));
+    palette.push(swatchHex((await getCutout(item)).colour));
     items.push({
       id: item.id,
       name: item.name.slice(0, 120),
       category: item.category,
+      subcategory: item.subcategory,
       visual: {
         primaryColor: item.visual.primaryColor,
         colorName: item.visual.colorName ?? null,
@@ -177,15 +180,19 @@ async function drawEditorial(look: Look, signal: AbortSignal): Promise<Illustrat
     });
   }
   const slots = Object.fromEntries(SLOTS.map((s) => [s, look.slots[s] ?? null]));
-  const card = await editorialCard(
-    {
-      look: { title: look.title.slice(0, 80), mood: look.mood?.slice(0, 120), rationale: look.rationale?.slice(0, 600), slots },
-      items,
-      palette: palette.filter((h) => /^#[0-9A-F]{6}$/.test(h)),
+  return {
+    look: {
+      title: look.title.slice(0, 80), mood: look.mood?.slice(0, 120), rationale: look.rationale?.slice(0, 600),
+      heroItemId: look.heroItemId ?? null, slots,
     },
-    signal,
-  );
-  return { blob: await dataUrlToBlob(card.image), checked: (card.meta?.passedChecks ?? 0) > 0 };
+    items,
+    palette: palette.filter((h) => /^#[0-9A-F]{6}$/.test(h)),
+  };
+}
+
+async function drawEditorial(look: Look, signal: AbortSignal): Promise<Illustration> {
+  const card = await editorialCard(await requestForLook(look), signal);
+  return { blob: await dataUrlToBlob(card.image), checked: (card.meta?.passedChecks ?? 0) > 0, photoLayout: Boolean(card.meta?.photoLayouts) };
 }
 
 type Kind = "diary" | "editorial";
@@ -220,8 +227,8 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
     let live = true;
     const ctrl = new AbortController();
     const key = sig(look);
-    const show = ({ blob, checked }: Illustration) => {
-      setEditorialNote(checked ? "" : "Check the illustration against your pieces before sharing.");
+    const show = ({ blob, checked, photoLayout }: Illustration) => {
+      setEditorialNote(photoLayout ? "Made with your original garment photos." : checked ? "" : "Check the illustration against your pieces before sharing.");
       url = URL.createObjectURL(blob);
       setCards((c) => ({ ...c, editorial: { url: url!, file: new File([blob], `${slug}-wearly-editorial.jpg`, { type: blob.type || "image/jpeg" }) } }));
       // Bring the new card forward unless the person has already picked which one to look at.
@@ -268,7 +275,7 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
           )}
           {card && (
             <figure className={`card-fig${drawing ? " sketching" : ""}`}>
-              <img key={card.url} className={`card-img card-${cards[kind] ? kind : "diary"}`} src={card.url} alt={`Style Card for ${look.title}`} />
+              <img key={card.url} className={`card-img card-${privateSite ? "editorial" : cards[kind] ? kind : "diary"}`} src={card.url} alt={`Style Card for ${look.title}`} />
               {/* One card: your pieces are laid out at once, then Wearly's hand-drawn page settles in over them. */}
               {drawing && (
                 <figcaption className="sketch-note" role="status">

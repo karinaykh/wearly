@@ -4,7 +4,7 @@ import { editorialBrief } from "../server/workflows/editorial.ts";
 import { weather } from "../server/workflows/weather.ts";
 import type { Reply } from "../server/workflows/runtime.ts";
 import p07 from "../server/prompts/p07.md";
-import p09 from "../server/prompts/p09.md";
+import p09 from "../server/prompts/p09-openai.md";
 import { analyse, card, enhance, voice } from "./media.ts";
 import { ApiProblem, openAI, type ModelSettings } from "./openai.ts";
 
@@ -88,7 +88,7 @@ async function serve(req: Request, env: Environment) {
   switch (path) {
     case "/api/style": return workflow(res => style(body, res, ai, p07));
     case "/api/style/revise": return workflow(res => revise(body, res, ai, p07));
-    case "/api/editorial/brief": return workflow(res => editorialBrief(body, res, ai, p09));
+    case "/api/editorial/brief": return workflow(res => editorialBrief(body, res, ai, p09, "P09-openai-v2"));
     case "/api/editorial/card": return json(await card(body, ai));
     case "/api/intake/enhance": return json(await enhance(body, ai));
     default: throw new ApiProblem(404, "not_found", "Unknown API route.");

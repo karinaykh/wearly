@@ -6,8 +6,8 @@ import { cardParts, cardRequestSchema, JUDGE, selected } from "../server/workflo
 import type { Part } from "../server/workflows/runtime.ts";
 import p01 from "../server/prompts/p01.md";
 import p04 from "../server/prompts/p04.md";
-import p10 from "../server/prompts/p10.md";
-import { bytes64, cardArtwork, cleanedItem, cropItem, finishedCard, jpegUrl, normalize } from "./images.ts";
+import p10 from "../server/prompts/p10-openai.md";
+import { bytes64, cardArtwork, cleanedItem, cropItem, decodeRaster, finishedCard, jpegUrl, normalize } from "./images.ts";
 import { ApiProblem, imagePart, type openAI } from "./openai.ts";
 
 type AI = ReturnType<typeof openAI>;
@@ -56,34 +56,52 @@ export async function enhance(input: unknown, ai: AI) {
 }
 
 const grade = z.object({ cards: z.array(z.object({ incomplete: z.array(z.string()), textOk: z.boolean(), flatPage: z.boolean() })).min(1) });
+const siteCardSchema = cardRequestSchema.extend({ layoutGuide: z.string().max(2_000_000).optional() });
+
 export async function card(input: unknown, ai: AI) {
   const start = Date.now();
-  const parsed = cardRequestSchema.safeParse(input);
+  const parsed = siteCardSchema.safeParse(input);
   const pieces = parsed.success ? selected(parsed.data) : null;
   const parts = parsed.success ? cardParts(parsed.data, p10) : null;
   if (!parsed.success || !parts || !pieces) throw new ApiProblem(400, "invalid_request", "Send the final look, its pieces with images, and the brief.");
-  const { look, brief, count, palette } = parsed.data;
+  const { look, brief, count, palette, layoutGuide } = parsed.data;
+  let photoPage;
+  if (layoutGuide) {
+    const reference = imagePart(layoutGuide);
+    photoPage = await decodeRaster(bytes64(reference.inlineData!.data!)).catch(() => null);
+    if (!photoPage || photoPage.width !== 1080 || photoPage.height !== 1350)
+      throw new ApiProblem(400, "invalid_layout", "Send a 1080 × 1350 photo layout.");
+    parts.push({ text: "Final attachment: layout guide. Preserve these placements, scale, breathing room, photo silhouettes, lettering positions and ivory paper. The earlier attachments contain the full garment details." }, reference);
+  }
   const judge: Part[] = [{ text: "Allowed title and notes: " + JSON.stringify([look.title, ...brief.annotations.map(a => a.text)]) }];
   for (const { item } of pieces) judge.push({ text: "Reference: " + item.name }, imagePart(item.image!));
   const images: string[] = [];
   let passedChecks = 0;
+  let photoLayouts = 0;
   // Each requested illustration starts exactly one render. A new version requires a new request.
   for (let i = 0; i < count; i++) {
     const out = await ai.edit(parts, "editorial");
     const { art, inside, preview } = await cardArtwork(out.bytes);
+    let passed = false;
     if (inside) {
       try {
         const answer = await ai.generateJson({ system: JUDGE, label: "editorial_judge", timeoutMs: 25_000,
           parts: [...judge, { text: "Card 0:" }, imagePart(preview)] });
         const { cards: [check] } = grade.parse(answer.json);
-        if (!check.incomplete.length && check.textOk && check.flatPage) passedChecks++;
+        passed = !check.incomplete.length && check.textOk && check.flatPage;
       } catch {
-        // The rendered illustration remains available for a personal visual check.
+        // A missing grade uses the photo composition when the client supplied one.
       }
     }
-    images.push(await finishedCard(art, palette));
+    if (passed) passedChecks++;
+    if (!passed && photoPage) {
+      images.push(await finishedCard(photoPage.clone(), palette));
+      photoLayouts++;
+    } else {
+      images.push(await finishedCard(art, palette));
+    }
   }
-  return { image: images[0], images, meta: { model: ai.editorial, elapsedMs: Date.now() - start, promptVersion: "P10-v0.2", passedChecks } };
+  return { image: images[0], images, meta: { model: ai.editorial, elapsedMs: Date.now() - start, promptVersion: "P10-openai-v2", passedChecks, photoLayouts } };
 }
 
 const audioTypes: Record<string, string> = {

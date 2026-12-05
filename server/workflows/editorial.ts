@@ -131,7 +131,7 @@ function cleanCopy(text: string, ids: string[], maxWords: number): string | null
   return t || null;
 }
 
-export async function editorialBrief(bodyInput: unknown, res: Reply, ai: Stylist, P09: string) {
+export async function editorialBrief(bodyInput: unknown, res: Reply, ai: Stylist, instructions: string, promptVersion = "P09-v0.1") {
   const started = Date.now();
   const parsed = briefRequestSchema.safeParse(bodyInput);
   const pieces = parsed.success ? selected(parsed.data) : null;
@@ -167,7 +167,7 @@ export async function editorialBrief(bodyInput: unknown, res: Reply, ai: Stylist
 
   let result;
   try {
-    result = await ai.generateJson({ system: P09, parts, label: "editorial_brief" });
+    result = await ai.generateJson({ system: instructions, parts, label: "editorial_brief" });
   } catch (err) {
     return editorialFailure(res, err);
   }
@@ -196,13 +196,13 @@ export async function editorialBrief(bodyInput: unknown, res: Reply, ai: Stylist
     creativeDirection: raw.data.creativeDirection,
     annotations,
     publicOccasionLabel: label,
-    meta: { model: result.model, elapsedMs, promptVersion: "P09-v0.1" },
+    meta: { model: result.model, elapsedMs, promptVersion },
   };
   res.json(out);
 }
 
 /** Prompt and labelled references for the artistic card. Exported so models can be compared offline. */
-export function cardParts(body: CardRequest, P10: string): Part[] | null {
+export function cardParts(body: CardRequest, instructions: string, layoutOverrides = ""): Part[] | null {
   const pieces = selected(body);
   if (!pieces) return null;
   const ids = pieces.map((p) => p.item.id);
@@ -219,11 +219,18 @@ export function cardParts(body: CardRequest, P10: string): Part[] | null {
     publicOccasionLabel: null,
     garments: pieces.map(({ role, item }) => ({ role, garment: item.name })),
   };
-  const parts: Part[] = [{ text: `${P10}\n\nFinal outfit brief:\n${JSON.stringify(brief)}\n\nOverrides (these take precedence over the typography and wordmark guidance above): 1. Title: write the outfit title by hand in the same neat, thin pen script as the notes, like a diary heading, in soft black, on one line, only about twice the size of the notes. No serif or printed headline. 2. Do not draw the wearly wordmark, any logo or any footer text. The application adds its own logo below the artwork. 3. The palette is empty, so draw no colour swatches. 4. Layout: first place all the garments, each one whole and fully inside the page with a clear margin on all four sides. No garment may touch or run off any edge, and none may be cut in half. Scale the garments down if that is what it takes to fit them all. 5. Text: print each annotation exactly once and no words other than the title and the annotations. Never print labels such as hero, items, palette or mood. 6. The page is one flat sheet that fills the whole image edge to edge: no notebook, paper edge, shadow, border lines, frame or coloured background around it.${hero ? ` 7. Give the most visual weight to the ${nameOf.get(hero)}.` : ""}\n\nGarment references follow.` }];
-  for (const { role, item } of pieces) {
+  const prompt = [
+    instructions,
+    "Final outfit brief:\n" + JSON.stringify(brief),
+    layoutOverrides,
+    hero ? "Give the most visual weight to the " + nameOf.get(hero) + "." : "",
+    "The attached reference photos follow in the order listed.",
+  ].filter(Boolean).join("\n\n");
+  const parts: Part[] = [{ text: prompt }];
+  for (const [index, { role, item }] of pieces.entries()) {
     const p = dataUrlPart(item.image);
     if (!p) return null;
-    parts.push({ text: `Garment reference (${role}): ${item.name}` }, p);
+    parts.push({ text: `Reference image ${index + 1} (${role}): ${item.name}` }, p);
   }
   return parts;
 }
@@ -243,4 +250,3 @@ Also set "flatPage" to false when the card is drawn as a notebook, a sheet lying
 Return exactly one JSON object: {"cards":[{"index":0,"incomplete":["<garment name>"],"textOk":true,"flatPage":true}]} with one entry per card, in order. Use an empty array when every garment is complete.`;
 
 export type CardRequest = z.infer<typeof cardRequestSchema>;
-

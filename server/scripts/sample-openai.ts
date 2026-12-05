@@ -11,7 +11,8 @@ import sharp from "sharp";
 import { z } from "zod";
 import { SLOTS, type Look, type WardrobeSnapshotItem } from "../../shared/contracts.ts";
 import { finishCard, touchesEdge } from "../lib/cardFinish.ts";
-import { buildCardParts } from "../routes/editorial.ts";
+import { cardParts } from "../workflows/editorial.ts";
+import { measureGarment, swatchHex } from "../../shared/garmentPixels.ts";
 import { checkRevision, validateLooks, type RevisionPolicy } from "../validators/looks.ts";
 
 type Sample = WardrobeSnapshotItem & { image: string; thumb: string };
@@ -134,12 +135,20 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
     const piece = items.find(item => item.id === finalLook.slots[role]);
     return piece ? [{ role, piece }] : [];
   });
+  const references = await Promise.all(pieces.map(async ({ piece }) => {
+    const bytes = await readFile(new URL(piece.id + ".jpg", directory));
+    const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const colour = measureGarment(data, info.width, info.height).colour;
+    return { item: { ...piece, image: "data:image/jpeg;base64," + bytes.toString("base64") }, swatch: swatchHex(colour) };
+  }));
+  const cardItems = references.map(ref => ref.item);
+  const palette = references.map(ref => ref.swatch);
   const snapshot = {
     title: finalLook.title, mood: finalLook.mood, heroItemId: finalLook.heroItemId,
-    stylingRationale: finalLook.rationale, palette: [], publicOccasion: "Dinner",
+    stylingRationale: finalLook.rationale, palette, publicOccasion: "Dinner",
     items: pieces.map(({ role, piece }) => ({ itemId: piece.id, role, name: piece.name, category: piece.category, visual: piece.visual })),
   };
-  const p09 = await readFile(new URL("../prompts/p09.md", import.meta.url), "utf8");
+  const p09 = await readFile(new URL("../prompts/p09-openai.md", import.meta.url), "utf8");
   const refs = pieces.flatMap(({ piece }) => [text("Item ID: " + piece.id), photo(thumbs.get(piece.id)!)]);
   const brief = z.object({
     creativeDirection: z.string().min(1).max(700),
@@ -147,15 +156,13 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
     publicOccasionLabel: z.string().nullable(),
   }).parse(await response("Editorial notes", stylist, p09, [text("Final outfit snapshot:\n" + JSON.stringify(snapshot)), ...refs]));
   assert(brief.annotations.every(a => pieces.some(p => p.piece.id === a.itemId)), "Annotation names a garment outside the outfit");
-  const cardItems = await Promise.all(pieces.map(async ({ piece }) => ({
-    ...piece, image: "data:image/jpeg;base64," + (await readFile(new URL(piece.id + ".jpg", directory))).toString("base64"),
-  })));
-  const parts = buildCardParts({ look: finalLook, items: cardItems, brief, palette: [], count: 1 });
+  const parts = cardParts({ look: finalLook, items: cardItems, brief, palette, count: 1 },
+    await readFile(new URL("../prompts/p10-openai.md", import.meta.url), "utf8"));
   assert(parts, "Could not build the editorial card prompt");
   const prompt = parts.flatMap(p => p.text ? [p.text] : []).join("\n");
   const images = parts.flatMap(p => p.inlineData?.data ? [Buffer.from(p.inlineData.data, "base64")] : []);
   const art = await edit("Editorial artwork", process.env.OPENAI_EDITORIAL_MODEL || "gpt-image-2.6-sunburst", prompt, images, "1024x1280");
-  const finished = await finishCard(art, []);
+  const finished = await finishCard(art, palette);
   const { width, height } = await sharp(finished).metadata();
   assert(width === 1080 && height === 1500, "Incorrect finished card size");
   await writeFile(join(output, "editorial.jpg"), finished);
