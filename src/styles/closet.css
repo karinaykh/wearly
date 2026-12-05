@@ -1,0 +1,255 @@
+/* Closet grid and the photo-import steps */
+.closet-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+.closet-head .opts {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
+}
+
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s5) var(--s3);
+}
+@media (min-width: 600px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--s6) var(--s4);
+  }
+}
+
+.tile {
+  display: grid;
+  gap: var(--s2);
+  width: 100%;
+}
+.tile-name {
+  font: 400 14px/19px var(--font-ui);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tag {
+  position: absolute;
+  left: var(--s2);
+  bottom: var(--s2);
+  padding: 2px var(--s2);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--canvas) 88%, transparent);
+  font: 400 11px/16px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+/* Finding your pieces */
+.finding {
+  display: grid;
+  justify-items: center;
+  gap: var(--s6);
+}
+.finding-photo {
+  width: 100%;
+  max-height: 44dvh;
+  object-fit: contain;
+  border-radius: var(--r-image);
+  background: var(--surface-muted);
+}
+.status {
+  font: 500 15px/20px var(--font-ui);
+}
+.status span {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.disclosure {
+  margin-top: auto;
+  padding: 0 var(--inset) calc(env(safe-area-inset-bottom) + var(--s4));
+  text-align: center;
+}
+
+/* Review grid */
+.cand {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  min-width: 0;
+}
+.cand-off .well-img,
+.cand-off .cand-name,
+.cand-off .cand-cat {
+  opacity: 0.35;
+}
+.cand .ico {
+  position: absolute;
+}
+.cand-tick {
+  left: 4px;
+  top: 4px;
+  box-shadow: inset 0 0 0 1px var(--control-outline);
+  background: color-mix(in srgb, var(--canvas) 85%, transparent);
+}
+.cand-tick.ico-on {
+  box-shadow: none;
+  background: var(--brand-blush);
+}
+.cand-rotate {
+  right: 2px;
+  bottom: 2px;
+}
+.cand-name {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  font: 400 14px/19px var(--font-ui);
+  text-overflow: ellipsis;
+}
+.cand-name:focus {
+  outline: none;
+  border-bottom-color: var(--ink);
+}
+.cand-cat {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  -webkit-appearance: none;
+  font: 400 13px/18px var(--font-ui);
+  color: var(--text-secondary);
+}
+.notice {
+  display: grid;
+  justify-items: center;
+  gap: var(--s5);
+  padding-top: 12dvh;
+  text-align: center;
+}
+
+/* A piece whose clean catalogue image is still on its way */
+.tidying {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 28px;
+  height: 3px;
+  margin-left: -14px;
+  border-radius: 2px;
+  background: var(--brand-blush);
+  transform-origin: 50% 50%;
+  animation: tidy 1.3s ease-in-out infinite alternate;
+}
+@keyframes tidy {
+  from {
+    transform: scaleX(0.25);
+    opacity: 0.5;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+.swap-in {
+  animation: fade 360ms ease-out both;
+}
+
+.chip-count {
+  margin-left: 6px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Review tiles, quieter: a small tick, a faint rotate, one grey line of facts */
+.cand {
+  gap: 2px;
+}
+.cand .well {
+  margin-bottom: var(--s1);
+}
+.cand .cand-tick {
+  left: 8px;
+  top: 8px;
+  width: 24px;
+  height: 24px;
+}
+.cand .cand-rotate {
+  color: var(--text-secondary);
+}
+.cand-facts {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  font: 400 13px/18px var(--font-ui);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.cand-facts span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.tidying-img {
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+.cand-facts .cand-cat {
+  field-sizing: content;
+  flex: none;
+}
+
+.finding-stack {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.finding-many::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-image);
+  background: var(--surface-muted);
+  transform: rotate(4deg) translate(6px, 2px);
+}
+.finding-many .finding-photo {
+  position: relative;
+}
+
+/* Still being cleaned: said on the piece, bottom left, where the Sample tag sits */
+.tidy-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 6px;
+  color: var(--ink);
+}
+.tidy-hanger {
+  display: grid;
+  transform-origin: 50% 10%;
+  animation: tidy-sway 0.9s ease-in-out infinite alternate;
+}
+.tidy-hanger svg {
+  display: block;
+}
+@keyframes tidy-sway {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}

@@ -1,0 +1,135 @@
+/* Brand marks and motion — "Drawn, hung, placed".
+   Drawn: an ink line draws itself. Hung: things sway from a hook and settle. Placed: results settle onto a surface. */
+:root {
+  --t-micro: 160ms;
+  --t-arrive: 320ms;
+  --t-draw: 1100ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Wordmark */
+.wm {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-wordmark);
+  font-weight: 500;
+  font-style: normal;
+  line-height: 1.15;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.wm-hanger {
+  flex: none;
+  width: 0.53em;
+  height: 0.68em;
+  margin: 0 0.012em 0 0.008em;
+  transform: translateY(0.02em);
+  overflow: visible;
+}
+
+/* Welcome: the hanger draws itself, sways once on its hook and settles. */
+.hanger-draw {
+  stroke-dasharray: 1;
+  animation: draw var(--t-draw) cubic-bezier(0.6, 0, 0.3, 1) 250ms both;
+}
+.hanger-swing {
+  transform-box: fill-box;
+  transform-origin: 50% 8%;
+  animation: settle 1500ms ease-out 1350ms both;
+}
+.wm-animate > span:first-child {
+  animation: fade 500ms ease-out both;
+}
+.wm-animate > span:last-child {
+  animation: fade 500ms ease-out 120ms both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes settle {
+  0% {
+    transform: rotate(0deg);
+  }
+  22% {
+    transform: rotate(-7deg);
+  }
+  48% {
+    transform: rotate(4deg);
+  }
+  72% {
+    transform: rotate(-1.5deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+/* Illustrations: one fine ink line at every size, flat pastel fills. */
+.ink {
+  display: block;
+  height: auto;
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ink path {
+  vector-effect: non-scaling-stroke;
+}
+.ink .marker {
+  stroke: var(--brand-blush);
+  stroke-width: 9;
+}
+
+/* Hung: the clothing rail */
+.sway {
+  transform-box: view-box;
+  animation: sway 2.4s ease-in-out infinite alternate;
+}
+.sway-b {
+  animation-duration: 2.6s;
+  animation-delay: -1.1s;
+}
+.sway-c {
+  animation-duration: 2.2s;
+  animation-delay: -1.8s;
+}
+@keyframes sway {
+  from {
+    transform: rotate(-3.5deg);
+  }
+  to {
+    transform: rotate(3.5deg);
+  }
+}
+.waiting {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  padding: var(--s4) 0 var(--s2);
+  text-align: center;
+}
+
+/* Placed: results settle in, one after another */
+.placed {
+  animation: place var(--t-arrive) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 80ms);
+}
+@keyframes place {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

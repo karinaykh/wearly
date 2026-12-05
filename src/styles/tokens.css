@@ -1,0 +1,99 @@
+/* Wearly design tokens — Tokyo Color (DESIGN v1.2). Shared by app and Style Card export. */
+:root {
+  --canvas: #faf9f6;
+  --brand-blush: #e9b9c5;
+  --brand-matcha: #d2dea9;
+  --brand-periwinkle: #d6dff1;
+  --ink: #302b26;
+
+  --surface: #fcfbf8; /* lifted surfaces: an off-white a touch lighter than the canvas, never pure white */
+  --surface-muted: #f2f0ed;
+  --text-secondary: #6e6257;
+  --text-on-ink: #ffffff;
+  --divider: #e3ded5;
+  --control-outline: #776b60;
+  --success-text: #52684c;
+  --warning-text: #79542c;
+  --error-text: #9a4c42;
+  --focus: #52684c;
+
+  --font-wordmark: "Cormorant Garamond", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-ui: "DM Sans", system-ui, sans-serif;
+  --font-hand: "Caveat", Georgia, serif;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+
+  --r-image: 4px;
+  --r-input: 8px;
+  --r-sheet: 12px;
+  --inset: 20px;
+  --nav-h: 60px;
+}
+
+@media (max-width: 359px) {
+  :root {
+    --inset: 16px;
+  }
+}
+@media (min-width: 600px) {
+  :root {
+    --inset: 28px;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 16px/24px var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.display {
+  font: 500 44px/44px var(--font-display);
+  letter-spacing: -0.01em;
+}
+.look-title {
+  font: italic 500 27px/30px var(--font-display);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

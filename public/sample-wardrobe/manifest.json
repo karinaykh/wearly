@@ -1,0 +1,521 @@
+{
+ "items": [
+  {
+   "id": "sample_top_01",
+   "name": "Mustard yellow pleated sleeveless top",
+   "category": "tops",
+   "subcategory": "tank",
+   "visual": {
+    "primaryColor": "yellow",
+    "secondaryColors": [],
+    "colorName": "mustard yellow",
+    "pattern": "solid",
+    "silhouette": "fitted",
+    "details": {
+     "sleeveLength": "sleeveless",
+     "neckline": "crew",
+     "texture": "pleated"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "classic"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "work",
+     "brunch_social"
+    ],
+    "description": "Sleeveless top with vertical pleating in a mustard yellow shade."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_top_01.jpg",
+   "thumb": "/sample-wardrobe/sample_top_01_t.jpg"
+  },
+  {
+   "id": "sample_top_02",
+   "name": "Cream pleated-neck sleeveless blouse",
+   "category": "tops",
+   "subcategory": "blouse",
+   "visual": {
+    "primaryColor": "cream",
+    "secondaryColors": [],
+    "colorName": "pale cream",
+    "pattern": "solid",
+    "silhouette": "relaxed",
+    "details": {
+     "sleeveLength": "sleeveless",
+     "neckline": "round",
+     "texture": "pleated"
+    }
+   },
+   "styling": {
+    "styles": [
+     "classic",
+     "minimalist"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "work",
+     "brunch_social",
+     "dinner_date"
+    ],
+    "description": "Sleeveless blouse with front neckline pleating and a relaxed drape."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_top_02.jpg",
+   "thumb": "/sample-wardrobe/sample_top_02_t.jpg"
+  },
+  {
+   "id": "sample_top_03",
+   "name": "Dark brown textured short-sleeve t-shirt",
+   "category": "tops",
+   "subcategory": "t_shirt",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [],
+    "colorName": "dark chocolate brown",
+    "pattern": "solid",
+    "silhouette": "fitted",
+    "details": {
+     "sleeveLength": "short",
+     "neckline": "crew",
+     "texture": "crinkled"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "brunch_social",
+     "travel"
+    ],
+    "description": "Short-sleeve crew-neck t-shirt with an all-over crinkled texture."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_top_03.jpg",
+   "thumb": "/sample-wardrobe/sample_top_03_t.jpg"
+  },
+  {
+   "id": "sample_bottom_01",
+   "name": "Grey pleated drawstring trousers",
+   "category": "bottoms",
+   "subcategory": "trousers",
+   "visual": {
+    "primaryColor": "grey",
+    "secondaryColors": [],
+    "colorName": "medium grey",
+    "pattern": "solid",
+    "silhouette": "wide-leg",
+    "details": {
+     "texture": "pleated",
+     "closure": "drawstring",
+     "cut": "wide-leg"
+    }
+   },
+   "styling": {
+    "styles": [
+     "relaxed",
+     "minimalist"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "travel",
+     "brunch_social"
+    ],
+    "description": "Grey pleated wide-leg trousers with an elasticated drawstring waistband."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "high",
+    "suitability": [
+     "mild",
+     "hot"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_01.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_01_t.jpg"
+  },
+  {
+   "id": "sample_bottom_02",
+   "name": "Dark brown pleated wide-leg trousers",
+   "category": "bottoms",
+   "subcategory": "trousers",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [],
+    "colorName": "dark olive brown",
+    "pattern": "solid",
+    "silhouette": "wide_leg",
+    "details": {
+     "length": "full",
+     "cut": "wide_leg",
+     "texture": "smooth"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "tailored",
+     "classic"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "work",
+     "everyday",
+     "brunch_social",
+     "dinner_date"
+    ],
+    "description": "Pleated wide-leg trousers in a dark brown tone with a smooth drape."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "medium",
+    "coverage": "high",
+    "suitability": [
+     "mild",
+     "cool"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_bottom_02.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_02_t.jpg"
+  },
+  {
+   "id": "sample_layer_01",
+   "name": "Beige short-sleeve blazer",
+   "category": "layers",
+   "subcategory": "blazer",
+   "visual": {
+    "primaryColor": "beige",
+    "secondaryColors": [],
+    "colorName": "oatmeal beige",
+    "pattern": "solid",
+    "silhouette": "tailored",
+    "details": {
+     "sleeveLength": "short",
+     "neckline": "lapel",
+     "closure": "button",
+     "texture": "woven"
+    }
+   },
+   "styling": {
+    "styles": [
+     "tailored",
+     "minimalist",
+     "classic"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "work",
+     "brunch_social",
+     "dinner_date",
+     "everyday"
+    ],
+    "description": "Short-sleeve single-breasted blazer with notched lapels, welt pockets, and a woven texture."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "outer"
+   },
+   "image": "/sample-wardrobe/sample_layer_01.jpg",
+   "thumb": "/sample-wardrobe/sample_layer_01_t.jpg"
+  },
+  {
+   "id": "sample_layer_02",
+   "name": "Charcoal grey tailored blazer",
+   "category": "layers",
+   "subcategory": "blazer",
+   "visual": {
+    "primaryColor": "grey",
+    "secondaryColors": [],
+    "colorName": "charcoal grey",
+    "pattern": "solid",
+    "silhouette": "tailored",
+    "details": {
+     "sleeveLength": "long",
+     "neckline": "lapel",
+     "closure": "button"
+    }
+   },
+   "styling": {
+    "styles": [
+     "tailored",
+     "classic",
+     "minimalist"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "work",
+     "dinner_date",
+     "brunch_social",
+     "everyday"
+    ],
+    "description": "Charcoal grey single-breasted blazer with notched lapels, welt pockets, and rolled cuffs."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "autumn"
+    ],
+    "estimatedWarmth": "medium",
+    "coverage": "high",
+    "suitability": [
+     "mild",
+     "cool"
+    ],
+    "layeringRole": "outer"
+   },
+   "image": "/sample-wardrobe/sample_layer_02.jpg",
+   "thumb": "/sample-wardrobe/sample_layer_02_t.jpg"
+  },
+  {
+   "id": "sample_shoes_01",
+   "name": "Cream lace-up derby shoes",
+   "category": "shoes",
+   "subcategory": "flats",
+   "visual": {
+    "primaryColor": "cream",
+    "secondaryColors": [
+     "brown"
+    ],
+    "colorName": "cream",
+    "pattern": "solid",
+    "silhouette": "low-top lace-up",
+    "details": {
+     "closure": "lace-up",
+     "toeShape": "almond",
+     "heelType": "flat"
+    }
+   },
+   "styling": {
+    "styles": [
+     "classic",
+     "minimalist"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "work",
+     "brunch_social"
+    ],
+    "description": "Cream lace-up shoes with a contrasting brown welt and heel pull tabs."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "moderate",
+    "suitability": [
+     "mild",
+     "cool"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_shoes_01.jpg",
+   "thumb": "/sample-wardrobe/sample_shoes_01_t.jpg"
+  },
+  {
+   "id": "sample_shoes_02",
+   "name": "Cream strappy block-heel sandals",
+   "category": "shoes",
+   "subcategory": "sandals",
+   "visual": {
+    "primaryColor": "cream",
+    "secondaryColors": [],
+    "colorName": "cream",
+    "pattern": "solid",
+    "silhouette": "open-toe",
+    "details": {
+     "toeShape": "square",
+     "heelType": "block",
+     "strapType": "multi-strap"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "classic"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "brunch_social",
+     "dinner_date",
+     "party_evening"
+    ],
+    "description": "Cream open-toe heeled sandals with thin asymmetrical straps, a square toe, and a mid block heel."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "very_light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_shoes_02.jpg",
+   "thumb": "/sample-wardrobe/sample_shoes_02_t.jpg"
+  },
+  {
+   "id": "sample_bag_01",
+   "name": "Taupe pebbled shoulder bag",
+   "category": "bags",
+   "subcategory": "shoulder_bag",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [],
+    "colorName": "taupe",
+    "pattern": "solid",
+    "silhouette": "structured",
+    "details": {
+     "closure": "zip",
+     "texture": "pebbled",
+     "bagShape": "trapezoid",
+     "strapType": "adjustable shoulder strap",
+     "hardware": "gold-tone"
+    }
+   },
+   "styling": {
+    "styles": [
+     "classic",
+     "minimalist"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "work",
+     "brunch_social"
+    ],
+    "description": "Structured taupe shoulder bag with a pebbled texture, front slip pocket, and gold-tone hardware."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "unknown",
+    "suitability": [
+     "unknown"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_bag_01.jpg",
+   "thumb": "/sample-wardrobe/sample_bag_01_t.jpg"
+  },
+  {
+   "id": "sample_bag_02",
+   "name": "Dark brown slouchy shoulder bag",
+   "category": "bags",
+   "subcategory": "shoulder_bag",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [],
+    "colorName": "dark chocolate brown",
+    "pattern": "solid",
+    "silhouette": "slouchy",
+    "details": {
+     "closure": "zip",
+     "bagShape": "hobo",
+     "strapType": "shoulder",
+     "hardware": "gold"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "classic",
+     "relaxed"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "work",
+     "brunch_social",
+     "travel"
+    ],
+    "description": "Slouchy dark brown shoulder bag with a top zip closure and gold-tone hardware."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "unknown",
+    "suitability": [
+     "unknown"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_bag_02.jpg",
+   "thumb": "/sample-wardrobe/sample_bag_02_t.jpg"
+  }
+ ]
+}

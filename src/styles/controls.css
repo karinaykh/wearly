@@ -1,0 +1,300 @@
+/* The control system.
+   Blush marker = "do this" (at most one per screen). Ink dot = "this is selected".
+   Where an icon is clear, there are no words. */
+:root {
+  --mk: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 16' preserveAspectRatio='none'%3E%3Cpath d='M5 9 C50 5.5 130 12 195 7' fill='none' stroke='%23E9B9C5' stroke-width='11' stroke-linecap='round'/%3E%3C/svg%3E");
+  --mk-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 16' preserveAspectRatio='none'%3E%3Cpath d='M5 9 C50 5.5 130 12 195 7' fill='none' stroke='%23E3DED5' stroke-width='11' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* Main action */
+.act {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  white-space: nowrap;
+  font: 600 23px/28px var(--font-display);
+  letter-spacing: 0.005em;
+}
+.act > span {
+  padding: 0 5px;
+  margin-left: -5px;
+  background: var(--mk) no-repeat 0 88% / 100% 9px;
+  animation: mk-draw 520ms var(--ease-out) 160ms both;
+}
+.act > svg {
+  flex: none;
+  transition: transform var(--t-micro) ease;
+}
+.act:active > svg {
+  transform: translateX(4px);
+}
+.act:disabled {
+  color: var(--text-secondary);
+  cursor: default;
+}
+.act:disabled > span {
+  background-image: var(--mk-off);
+}
+@keyframes mk-draw {
+  from {
+    background-size: 0% 9px;
+  }
+}
+
+/* Quiet action */
+.quiet {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font: 400 15px/22px var(--font-ui);
+  color: var(--text-secondary);
+}
+
+/* Icon action */
+.ico {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--ink);
+  transition: background var(--t-micro) ease;
+}
+.ico-on {
+  background: var(--brand-blush);
+}
+.ico-sm {
+  width: 32px;
+  height: 32px;
+}
+.ico svg,
+.act svg,
+.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+/* Choosing: one line of words, the chosen one darker with a dot */
+.opts {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  white-space: nowrap;
+  scrollbar-width: none;
+  margin: 0 calc(var(--inset) * -1);
+  padding: 0 var(--inset) 12px;
+  font: 400 15px/22px var(--font-ui);
+  color: var(--text-secondary);
+}
+.opts::-webkit-scrollbar {
+  display: none;
+}
+.opt {
+  position: relative;
+  min-height: 32px;
+}
+.opt[aria-selected="true"],
+.opt[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 500;
+}
+.opt[aria-selected="true"]::after,
+.opt[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+/* Typing: a ruled line */
+.line-field {
+  display: block;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+  background: none;
+  font: 400 16px/24px var(--font-ui);
+  color: var(--ink);
+}
+.line-field::placeholder {
+  color: var(--text-secondary);
+}
+.line-field:focus {
+  outline: none;
+  border-bottom-color: var(--ink);
+}
+
+/* Shared pieces */
+.well {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  background: var(--surface-muted);
+  border-radius: var(--r-image);
+  overflow: hidden;
+}
+.well-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.meta {
+  font: 400 13px/18px var(--font-ui);
+  color: var(--text-secondary);
+}
+.flag {
+  font: 500 12.5px/17px var(--font-ui);
+  color: var(--warning-text);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A full-screen step (import, garment, editor): top bar, scrolling body, optional foot */
+.step {
+  position: fixed;
+  inset: var(--vvt, 0px) 0 auto;
+  height: var(--vvh, 100dvh);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  animation: fade 200ms ease-out both;
+}
+.step-inner {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: calc(env(safe-area-inset-top) + 4px) calc(var(--inset) - 12px) 0;
+}
+.bar .meta {
+  padding: 0 12px;
+}
+.step-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s3) var(--inset) var(--s6);
+}
+.step-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  padding: var(--s2) var(--inset) calc(env(safe-area-inset-bottom) + var(--s3));
+}
+.step-foot-end {
+  justify-content: flex-end;
+}
+
+/* Toast with a drawn tick */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + var(--s4));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s4) var(--s2) var(--s3);
+  border-radius: 999px;
+  background: var(--canvas);
+  box-shadow: 0 2px 16px rgba(48, 43, 38, 0.14);
+  color: var(--success-text);
+  font: 500 14px/20px var(--font-ui);
+  white-space: nowrap;
+  animation: place var(--t-arrive) var(--ease-out) both;
+}
+.toast path {
+  stroke-dasharray: 1;
+  animation: draw 420ms ease-out 200ms both;
+}
+
+/* Choosing, made obviously tappable: outlined chips; the chosen one fills blush (blush = "on") */
+.chips {
+  display: flex;
+  gap: var(--s2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(var(--inset) * -1);
+  padding: 2px var(--inset);
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  min-height: 38px;
+  padding: 0 var(--s4);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font: 400 15px/22px var(--font-ui);
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background var(--t-micro) ease;
+}
+.chip[aria-pressed="true"],
+.chip[aria-selected="true"] {
+  background: var(--brand-blush);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+.confirm {
+  display: grid;
+  gap: var(--s5);
+}
+.confirm .empty-line {
+  text-align: left;
+}
+.confirm-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
