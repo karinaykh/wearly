@@ -1,14 +1,16 @@
 import type { AnalyseResponse, ApiError, StyleRequest, StyleResponse } from "../../shared/contracts.ts";
 
 export class ApiFailure extends Error {
-  retryable: boolean;
-  constructor(message: string, retryable: boolean) {
+  constructor(message: string, readonly retryable: boolean, readonly code?: string) {
     super(message);
-    this.retryable = retryable;
+  }
+  get limitMessage() {
+    return this.code === "tester_image_limit" || this.code === "tester_attempt_limit" || this.code === "slow_down"
+      ? this.message : undefined;
   }
 }
 
-async function parse<T>(res: Response): Promise<T> {
+export async function parse<T>(res: Response): Promise<T> {
   let body: unknown = null;
   try {
     body = await res.json();
@@ -17,7 +19,7 @@ async function parse<T>(res: Response): Promise<T> {
   }
   if (!res.ok) {
     const err = body as Partial<ApiError> | null;
-    throw new ApiFailure(err?.message || "Something went wrong on our side.", err?.retryable ?? true);
+    throw new ApiFailure(err?.message || "Something went wrong on our side.", err?.retryable ?? true, err?.code);
   }
   return body as T;
 }
@@ -78,8 +80,11 @@ export interface CardRequest {
   palette?: string[];
 }
 
-const post = (url: string, body: unknown, signal?: AbortSignal) =>
-  fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+function post(url: string, body: unknown, signal?: AbortSignal, requestId?: string) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (requestId) headers.set("Idempotency-Key", requestId);
+  return fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
+}
 
 interface CardResult {
   image: string;
@@ -87,9 +92,9 @@ interface CardResult {
 }
 
 /** Generate a page from the selected photos. The Site runs the creative brief within the same request. */
-export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<string> {
+export async function editorialCard(req: CardRequest, signal?: AbortSignal, requestId?: string): Promise<string> {
   if (import.meta.env.MODE === "sites") {
-    const result = await parse<CardResult>(await post("/api/editorial/card", { ...req, count: 1 }, signal));
+    const result = await parse<CardResult>(await post("/api/editorial/card", { ...req, count: 1 }, signal, requestId));
     if (result.meta?.source !== "ai" || result.meta.garmentSource !== "closet_photos" || !result.image) {
       throw new Error("The photographic magazine page was unavailable.");
     }

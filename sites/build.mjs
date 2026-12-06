@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { copyFile, mkdir, rm } from "node:fs/promises";
+import { copyFile, cp, mkdir, rm } from "node:fs/promises";
 import { build as buildClient } from "vite";
 
 await rm("dist", { recursive: true, force: true });
@@ -16,3 +16,4 @@ await build({
 });
 await mkdir("dist/.openai", { recursive: true });
 await copyFile(".openai/hosting.json", "dist/.openai/hosting.json");
+await cp("drizzle", "dist/.openai/drizzle", { recursive: true });

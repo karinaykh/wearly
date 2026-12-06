@@ -1,4 +1,5 @@
 import { blobToJpeg } from "./image";
+import { parse } from "./api";
 import type { Category } from "../../shared/contracts.ts";
 
 export interface EnhanceInput {
@@ -22,14 +23,14 @@ const waiting: (() => void)[] = [];
 async function call(input: EnhanceInput): Promise<EnhanceResult> {
   const { reference, ...item } = input;
   const sourceImage = reference ? await blobToJpeg(reference, 1280) : undefined;
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (import.meta.env.MODE === "sites") headers.set("Idempotency-Key", crypto.randomUUID());
   const res = await fetch("/api/intake/enhance", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ ...item, sourceImage }),
   });
-  if (!res.ok) throw new Error("enhance failed");
-  const body = (await res.json()) as EnhanceResult;
-  return { image: body.image, thumb: body.thumb };
+  return parse<EnhanceResult>(res);
 }
 
 /** Turn a reviewed crop into a clean catalogue image. Rejects if it fails; the crop stays usable. */

@@ -1,14 +1,18 @@
 # wearly.
 
-## Private OpenAI pilot
+## Invite-only Wearly tester Site
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** to load the 11 bundled pieces. The bookmark saves the editable outfit to Lookbook. The share arrow beside it opens the Style Card. The photo grid appears while Wearly sketches, then the finished magazine page takes its place. Download or share the image on screen. The circular arrow sketches another version. The Site uses the original hackathon creative brief and Tokyo image prompt with the individual photos, natural overlaps, measured swatches and Wearly signature. The latest magazine page for each outfit is saved in this browser.
+Choose **or try a sample closet** to load 24 bundled pieces. The bookmark saves the outfit to Lookbook. The share arrow opens its Style Card with a locally rendered OOTD. Select **Editorial** for a magazine page made with the original Tokyo prompt and individual garment photos. Both versions can be saved or shared.
 
 Bag uploads use the wider source photo during ordinary catalogue tidying. When intake detects a clipped strap, the same cleanup step recovers visible detail or estimates the missing span between matching ends. The closet keeps the original crop and shows it when you tap the tidied photo.
 
-The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
+The closet, Lookbook and cached Editorials live in this browser’s IndexedDB. The Worker sends selected photos and wardrobe inputs to OpenAI using the Site’s own server-side `OPENAI_API_KEY`.
 
-Run `npm ci`, `npm run build` and `npm start` for the private build. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture uses the built Site worker and needs FFmpeg with the flite filter.
+Each signed-in tester can AI-tidy 10 new garments and generate 3 Editorial images per UTC day. A photo with several pieces uses one tidy for each successfully cleaned piece. Original crops remain available when tidying reaches its limit. The sample, OOTDs, saves, shares and cached pages use no daily image allowance.
+
+Sites supplies the stable account ID. D1 stores usage counters and opaque request IDs. Concurrent jobs reserve capacity before generation, completed requests cannot render twice, and failed jobs release their reservation. Abandoned reservations expire after 20 minutes. Paid routes also have per-account safety ceilings of 120 attempts per five-minute window and 250 per UTC day, including at most 30 recognition attempts, 30 tidy attempts and 9 Editorial image attempts. The Worker build packages the D1 migrations under `dist/.openai/drizzle/`.
+
+Run `npm ci`, `npm run typecheck` and `npm run build`. Run `node --import tsx --test sites/tester-usage.test.mjs` for the SQLite quota checks and `node sites/smoke.mjs` for the offline Worker and sample closet checks. `npm start` serves the build using a local SQLite ledger and a single local preview account.
 
 ## Original hackathon demo
 

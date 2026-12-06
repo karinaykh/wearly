@@ -7,6 +7,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { localUsageDB } from "../../sites/local-usage.mjs";
 import sharp from "sharp";
 import { z } from "zod";
 import { SLOTS, type Look, type WardrobeSnapshotItem } from "../../shared/contracts.ts";
@@ -145,15 +146,17 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
   const palette = references.map(ref => ref.swatch);
   const request = new Request("https://wearly.test/api/editorial/card", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "oai-authenticated-user-id": "sample-test", "Idempotency-Key": crypto.randomUUID() },
     body: JSON.stringify({ look: finalLook, items: cardItems, palette, count: 1 }),
   });
+  const DB = localUsageDB();
   const result = await site.fetch(request, {
+    DB,
     OPENAI_API_KEY: process.env.OPENAI_API_KEY,
     OPENAI_VISION_MODEL: vision,
     OPENAI_EDITORIAL_MODEL: process.env.OPENAI_EDITORIAL_MODEL,
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
-  });
+  }).finally(() => DB.close());
   assert.equal(result.status, 200, "Magazine page failed");
   const magazine = z.object({
     image: z.string().startsWith("data:image/jpeg;base64,"),

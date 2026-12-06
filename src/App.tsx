@@ -186,6 +186,7 @@ export default function App() {
           files={picked.files}
           hint={picked.hint}
           onClose={() => setPicked(null)}
+          onLimit={(text) => setToast({ text, ok: false })}
           onRetry={() => {
             setPicked(null);
             pick(picked.hint);

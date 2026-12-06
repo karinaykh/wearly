@@ -1,6 +1,6 @@
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
 import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
-import { editorialCard } from "../../lib/api";
+import { ApiFailure, editorialCard } from "../../lib/api";
 import { outfitReferences } from "./outfitReferences";
 
 /** A failure the person can act on; its message is written for them. Anything else gets one plain line. */
@@ -19,9 +19,9 @@ function magazineKey(look: Look, items: ClosetItem[]) {
   return JSON.stringify([look.title, look.mood, look.rationale, photos]);
 }
 
-async function draw(look: Look, items: ClosetItem[], signal?: AbortSignal) {
+async function draw(look: Look, items: ClosetItem[], signal?: AbortSignal, requestId?: string) {
   const refs = await outfitReferences(look, items);
-  return dataUrlToBlob(await editorialCard(refs, signal));
+  return dataUrlToBlob(await editorialCard(refs, signal, requestId));
 }
 
 /** The Editorial already made for this look, if there is one. Never starts a generation. */
@@ -62,11 +62,38 @@ export async function editorialPage(look: Look, redraw: boolean, signal: AbortSi
   if (inFlight) return inFlight;
 
   async function generate() {
-    // Another tab may have finished this same request while we waited for the lock.
-    const latest = await db.magazinePages.get(key);
-    if (latest && (!redraw || !saved || latest.revision !== saved.revision)) return latest.image;
-    const image = await draw(look, items);
-    await db.magazinePages.put({ key, image, revision: (latest?.revision ?? 0) + 1 });
+    // Check the cache and claim one request ID atomically, including on browsers without Web Locks.
+    const claim = await db.transaction("rw", db.magazinePages, db.editorialRequests, async () => {
+      const latest = await db.magazinePages.get(key);
+      if (latest && (!redraw || !saved || latest.revision !== saved.revision)) return { image: latest.image };
+      const revision = (latest?.revision ?? 0) + 1;
+      const request = await db.editorialRequests.get(key);
+      if (request?.revision === revision) return request;
+      const id = crypto.randomUUID();
+      await db.editorialRequests.put({ key, id, revision });
+      return { key, id, revision };
+    });
+    if ("image" in claim) return claim.image;
+    const { id, revision } = claim;
+    let image: Blob;
+    try {
+      image = await draw(look, items, undefined, id);
+    } catch (error) {
+      if (error instanceof ApiFailure && error.code === "image_already_made") {
+        const cached = await db.magazinePages.get(key);
+        if (cached && (cached.revision ?? 0) >= revision) return cached.image;
+        await db.editorialRequests.where("key").equals(key).filter(row => row.id === id).delete();
+        throw new PageNotice("The previous image finished but did not reach this browser. Tap Editorial to make another.");
+      }
+      if (error instanceof ApiFailure && (error.limitMessage || error.code === "image_in_progress")) {
+        throw new PageNotice(error.message);
+      }
+      throw error;
+    }
+    await db.transaction("rw", db.magazinePages, db.editorialRequests, async () => {
+      await db.magazinePages.put({ key, image, revision });
+      await db.editorialRequests.delete(key);
+    });
     return image;
   }
 

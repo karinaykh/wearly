@@ -36,6 +36,7 @@ class WearlyDB extends Dexie {
   items!: Table<ClosetItem, string>;
   looks!: Table<SavedLook, string>;
   magazinePages!: Table<{ key: string; image: Blob; revision?: number }, string>;
+  editorialRequests!: Table<{ key: string; id: string; revision: number }, string>;
 
   constructor() {
     super("wearly");
@@ -44,6 +45,7 @@ class WearlyDB extends Dexie {
       looks: "id, savedAt",
     });
     this.version(2).stores({ magazinePages: "key" });
+    this.version(3).stores({ editorialRequests: "key" });
   }
 }
 

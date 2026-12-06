@@ -65,22 +65,33 @@ export function ImportFlow({
   hint,
   onClose,
   onAdded,
+  onLimit,
   onRetry,
 }: {
   files: File[];
   hint?: string;
   onClose: () => void;
   onAdded: (count: number) => void;
+  onLimit: (message: string) => void;
   onRetry: () => void;
 }) {
   const [stage, setStage] = useState<Stage>({ kind: "working", preview: null });
   const [elapsed, setElapsed] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [limitMessage, setLimitMessage] = useState("");
+  const added = useRef(false);
+  const limitSeen = useRef(false);
   const started = useRef(Date.now());
   const tidying = useRef(new Map<string, Promise<TidyResult | null>>());
 
   useEffect(() => {
     const abort = new AbortController();
+    function showLimit(error: unknown) {
+      if (!(error instanceof ApiFailure) || !error.limitMessage || limitSeen.current) return;
+      limitSeen.current = true;
+      if (added.current) onLimit(error.limitMessage);
+      else setLimitMessage(error.limitMessage);
+    }
     // Show the person's photo straight away; shrinking it for upload can take a moment.
     const url = URL.createObjectURL(files[0]);
     setStage({ kind: "working", preview: url });
@@ -106,6 +117,7 @@ export function ImportFlow({
           return;
         }
         if (abort.signal.aborted) return;
+        for (const result of results) if (result.status === "rejected") showLimit(result.reason);
         const candidates: Candidate[] = found.map(({ item, source, key }) => ({
           ...item,
           key,
@@ -132,7 +144,8 @@ export function ImportFlow({
               patch(c.key, { image: r.image, thumb: r.thumb, tidy: representation });
               return { ...r, representation };
             })
-            .catch(() => {
+            .catch((error) => {
+              showLimit(error);
               patch(c.key, { tidy: "kept" });
               return null;
             });
@@ -142,7 +155,7 @@ export function ImportFlow({
         if ((e as Error).name === "AbortError") return;
         setStage({
           kind: "notice",
-          line: e instanceof ApiFailure ? "Your stylist needs a moment." : "This photo format isn't supported yet.",
+          line: e instanceof ApiFailure ? e.limitMessage ?? "Your stylist needs a moment." : "This photo format isn't supported yet.",
         });
       }
     })();
@@ -229,6 +242,7 @@ export function ImportFlow({
           })
           .finally(() => doneTidying(ids[i]));
       });
+      added.current = true;
       onAdded(rows.length);
     } catch {
       setSaving(false);
@@ -342,6 +356,7 @@ export function ImportFlow({
                 })}
               </ul>
             </div>
+            {limitMessage && <p className="meta card-note" role="status">{limitMessage}</p>}
             <div className="step-foot step-foot-end">
               <Act onClick={() => confirm(stage.candidates)} disabled={chosen === 0 || saving}>
                 {saving ? "Adding…" : chosen === 0 ? "Choose a piece" : `Add ${chosen} ${chosen === 1 ? "piece" : "pieces"}`}

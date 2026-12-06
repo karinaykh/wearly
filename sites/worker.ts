@@ -7,16 +7,19 @@ import p07 from "../server/prompts/p07.md";
 import p09 from "../server/prompts/p09.md";
 import { analyse, card, enhance, magazineSnapshot, voice } from "./media.ts";
 import { ApiProblem, openAI, type ModelSettings } from "./openai.ts";
+import { admitAttempt, imageRequestId, UsageProblem, withImageQuota, type UsageDB } from "./testerUsage.ts";
 
 interface Environment extends ModelSettings {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  AI_RATE_LIMIT_PER_5MIN?: string;
+  DB: UsageDB;
 }
 
 const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers });
 function problem(err: ApiProblem) {
-  return json({ code: err.code, message: err.message, retryable: err.retryable }, err.status);
+  const res = json({ code: err.code, message: err.message, retryable: err.retryable }, err.status);
+  if (err instanceof UsageProblem && err.retryAfter !== undefined) res.headers.set("Retry-After", String(err.retryAfter));
+  return res;
 }
 
 async function workflow(run: (res: Reply) => Promise<unknown>) {
@@ -32,8 +35,6 @@ async function workflow(run: (res: Reply) => Promise<unknown>) {
 
 const routes = new Set(["/api/style", "/api/style/revise", "/api/editorial/brief", "/api/editorial/card",
   "/api/intake/analyse", "/api/intake/enhance", "/api/voice"]);
-// This Site has one owner. Its in-memory burst limit is separate from any future account quota.
-let recent: number[] = [];
 
 async function readBody(req: Request, multipart: boolean, maxBytes: number) {
   const type = req.headers.get("Content-Type") ?? "";
@@ -73,15 +74,13 @@ async function serve(req: Request, env: Environment) {
   const origin = req.headers.get("Origin");
   if ((origin && origin !== url.origin) || req.headers.get("Sec-Fetch-Site") === "cross-site")
     throw new ApiProblem(403, "wrong_origin", "Open Wearly to make this request.");
-  const now = Date.now();
-  recent = recent.filter(at => now - at < 300_000);
-  if (recent.length >= (Number(env.AI_RATE_LIMIT_PER_5MIN) || 120)) {
-    const response = problem(new ApiProblem(429, "slow_down", "Give the stylist a minute and try again.", true));
-    response.headers.set("Retry-After", String(Math.ceil((300_000 - (now - recent[0])) / 1000)));
-    return response;
-  }
-  recent.push(now);
+  const account = req.headers.get("oai-authenticated-user-id")?.trim();
+  if (!account) throw new ApiProblem(401, "sign_in_required", "Sign in to this Site to use the stylist.");
+  if (!env.DB) throw new ApiProblem(503, "usage_unavailable", "The stylist is unavailable. Please try again.", true);
   const ai = openAI(env, req.signal);
+  if (path !== "/api/intake/enhance" && path !== "/api/editorial/card") {
+    await admitAttempt(env.DB, account, path === "/api/intake/analyse" ? "recognition" : "other");
+  }
   if (path === "/api/voice") return json(await voice(await readBody(req, true, 2 * 1024 * 1024 + 4096) as FormData, ai));
   if (path === "/api/intake/analyse") return json(await analyse(await readBody(req, true, 10 * 1024 * 1024 + 4096) as FormData, ai));
   const body = await readBody(req, false, 12 * 1024 * 1024);
@@ -91,11 +90,14 @@ async function serve(req: Request, env: Environment) {
     case "/api/editorial/brief": return workflow(res => editorialBrief(body, res, ai, p09));
     case "/api/editorial/card": {
       const snapshot = magazineSnapshot(body);
-      const notes = await workflow(res => editorialBrief(snapshot, res, ai, p09));
-      if (!notes.ok) return notes;
-      return json(await card(snapshot, await notes.json(), ai));
+      return withImageQuota(env.DB, account, "editorial", await imageRequestId(req, snapshot), snapshot.count, async () => {
+        const notes = await workflow(res => editorialBrief(snapshot, res, ai, p09));
+        if (!notes.ok) return notes;
+        return json(await card(snapshot, await notes.json(), ai));
+      });
     }
-    case "/api/intake/enhance": return json(await enhance(body, ai));
+    case "/api/intake/enhance":
+      return withImageQuota(env.DB, account, "tidy", await imageRequestId(req, body), 1, async () => json(await enhance(body, ai)));
     default: throw new ApiProblem(404, "not_found", "Unknown API route.");
   }
 }
