@@ -4,7 +4,7 @@
 
 This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The outfit opens as a framed grid of the actual garment photos. **Create magazine page** sends one reference per selected piece to OpenAI for a Tokyo fashion-magazine layout, lettering and scribbles. The Site places the actual closet photos into the areas chosen by the model. The grid and magazine page can each be viewed and saved. Opening the grid or revisiting a page during the same session uses zero image generations.
 
-Bag intake keeps a wider crop and the wider uploaded frame locally. **Repair strap** is available during review and on a saved bag. A full-strap reference can recover details visible in the photo. A missing section is an AI reconstruction. Choosing **Use repaired photo** applies the preview while retaining the original crop.
+Bag uploads use the wider source photo during ordinary catalogue tidying. When intake detects a clipped strap, the same cleanup step recovers visible detail or estimates the missing span between matching ends. The closet keeps the original crop and shows it when you tap the tidied photo.
 
 The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AnalyseResponse, DetectedItem } from "../shared/contracts.ts";
+import { CROPPED_BAG_STRAP, type AnalyseResponse, type DetectedItem } from "../shared/contracts.ts";
 import { envelopeSchema, itemSchema, validBox } from "../server/workflows/intake.ts";
 import { cleanupPrompt, enhanceSchema } from "../server/workflows/enhance.ts";
 import { cardRequestSchema, selected } from "../server/workflows/editorial.ts";
@@ -27,7 +27,13 @@ export async function analyse(form: FormData, ai: AI): Promise<AnalyseResponse> 
   const result = await ai.generateJson({
     system:
       p01 +
-      "\nFor bags, trace the full visible handle or crossbody strap out to its highest or furthest point when setting box2d. If the strap leaves the source frame, mark partial visibility and cropped_by_frame even when the bag body is fully visible.",
+      `
+For this Site, ${CROPPED_BAG_STRAP} is an additional allowed review reason for bags.
+Trace the full visible handle or crossbody strap when setting box2d. If a visible strap is visibly severed
+by the photo edge (including the edge of an internally cropped product photo), mark visibility partial
+and include both cropped_by_frame and ${CROPPED_BAG_STRAP}. Use the strap reason only when there is
+evidence that the strap itself is cut off. A cropped bag body, an occlusion, an intact strap touching
+the edge, a strapless bag or an uncertain strap outline does not qualify.`,
     label: "intake",
     parts: [imagePart(await jpegUrl(source, 88)), { text: question }],
   });
@@ -46,7 +52,7 @@ export async function analyse(form: FormData, ai: AI): Promise<AnalyseResponse> 
     if (!items.length) { status = "needs_review"; reasonCode ??= "no_valid_items"; }
   }
   return { status, imageType, reasonCode, source: { width: source.width, height: source.height }, items,
-    meta: { model: result.model, elapsedMs: Date.now() - started, promptVersion: "P01-openai-bags-v2" } };
+    meta: { model: result.model, elapsedMs: Date.now() - started, promptVersion: "P01-openai-bags-v3" } };
 }
 
 const catalogueEdit = enhanceSchema.extend({
@@ -64,7 +70,7 @@ export async function enhance(input: unknown, ai: AI) {
     throw new ApiProblem(400, "invalid_request", "Strap repair requires a bag.");
   }
   const guidance = repair
-    ? "Make a catalogue repair preview of this exact bag. Photo A identifies the target. Retain its body, face or decorations, colour, texture, hardware, attachment points and every visible strap detail. Only repair the clipped handle or strap. If a wider source photo follows, recover its actual route, width, hardware and length wherever visible. Where only the ends survive, connect the matching ends with a plausible continuation of the same strap. Arrange the entire loop within a 3:4 frame on an even #F2F0ED background, with breathing room above it. Keep the body visibly identical. Exclude unrelated objects, new clasps and extra handles. Return one bag on its own."
+    ? "Tidy this exact bag for the wardrobe catalogue. Photo A identifies the bag. Preserve its body, character face, decorations, colour, texture, hardware and strap attachments. Restore the clipped handle or strap from the wider upload (Photo B) wherever it is visible. If the source also cuts off the loop, continue only the missing span between clearly matching strap ends, using the same material, width and construction. If the ends cannot be matched, retain the visible strap. Keep the whole bag and its strap inside the 3:4 frame with room above on an even #F2F0ED background. Exclude extra handles, clasps and objects."
     : cleanupPrompt(p04, data) +
       (data.category === "bags"
         ? " Frame the full visible strap with room above it. Recover the actual visible shape from the wider source if supplied. Preserve the source's visible ends when the shape is unknowable."
@@ -90,7 +96,7 @@ export async function enhance(input: unknown, ai: AI) {
     meta: {
       model: out.model,
       elapsedMs: Date.now() - start,
-      promptVersion: repair ? "bag-strap-v1" : "P04-openai-v2",
+      promptVersion: repair ? "bag-strap-v2" : "P04-openai-v2",
     },
   };
 }

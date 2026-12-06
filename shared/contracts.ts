@@ -29,6 +29,9 @@ export const SLOT_CATEGORY: Record<Slot, Category> = {
 
 // ---------- Intake: POST /api/intake/analyse (multipart: image, optional hint) ----------
 
+/** Site intake flags a visibly cut strap separately from a cropped bag body. */
+export const CROPPED_BAG_STRAP = "strap_cropped_by_frame";
+
 export interface DetectedItem {
   detectionIndex: number;
   name: string;

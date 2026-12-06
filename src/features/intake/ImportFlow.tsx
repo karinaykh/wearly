@@ -1,8 +1,7 @@
-import { StrapRepair } from "../closet/StrapRepair";
 import { Tidying } from "../../components/Tidying";
 import { doneTidying, markTidying } from "../../lib/tidying";
 import { useEffect, useRef, useState } from "react";
-import { CATEGORIES, type Category, type DetectedItem } from "../../../shared/contracts.ts";
+import { CATEGORIES, CROPPED_BAG_STRAP, type Category, type DetectedItem } from "../../../shared/contracts.ts";
 import { analysePhoto, ApiFailure } from "../../lib/api";
 import { prepareUpload, rotateDataUrl, scaleDataUrl } from "../../lib/image";
 import { db, dataUrlToBlob, newItemId } from "../../db/db";
@@ -19,9 +18,10 @@ type Candidate = DetectedItem & {
   selected: boolean;
   crop: string;
   sourcePhoto?: Blob;
-  repaired?: boolean;
-  tidy: "pending" | "done" | "kept";
+  tidy: "pending" | "enhanced" | "repaired" | "kept";
 };
+
+type TidyResult = EnhanceResult & { representation: "enhanced" | "repaired" };
 
 type Stage =
   | { kind: "working"; preview: string | null }
@@ -77,7 +77,7 @@ export function ImportFlow({
   const [elapsed, setElapsed] = useState(0);
   const [saving, setSaving] = useState(false);
   const started = useRef(Date.now());
-  const tidying = useRef(new Map<string, Promise<EnhanceResult | null>>());
+  const tidying = useRef(new Map<string, Promise<TidyResult | null>>());
 
   useEffect(() => {
     const abort = new AbortController();
@@ -112,22 +112,25 @@ export function ImportFlow({
           selected: true,
           crop: item.image,
           sourcePhoto: privateSite ? source : undefined,
-          tidy: privateSite && item.category === "bags" && clipped(item) ? "kept" : "pending",
+          tidy: "pending",
         }));
         setStage({ kind: "review", candidates });
         // Tidy each piece into a clean catalogue image while the person reviews. A failure keeps the crop.
         for (const c of candidates) {
-          if (c.tidy !== "pending") continue;
+          const repairStrap =
+            privateSite && c.category === "bags" && c.visibility === "partial" && c.reviewReasons.includes(CROPPED_BAG_STRAP);
+          const representation = repairStrap ? "repaired" : "enhanced";
           const job = enhance({
             image: c.image,
             name: c.name,
             category: c.category,
             subcategory: c.subcategory,
             reference: c.category === "bags" ? c.sourcePhoto : undefined,
+            mode: repairStrap ? "repair_strap" : undefined,
           })
-            .then((r) => {
-              patch(c.key, { image: r.image, thumb: r.thumb, tidy: "done" });
-              return r as EnhanceResult | null;
+            .then((r): TidyResult => {
+              patch(c.key, { image: r.image, thumb: r.thumb, tidy: representation });
+              return { ...r, representation };
             })
             .catch(() => {
               patch(c.key, { tidy: "kept" });
@@ -156,9 +159,19 @@ export function ImportFlow({
   }, [stage.kind]);
 
   function patch(key: string, change: Partial<Candidate>) {
-    setStage((s) =>
-      s.kind === "review" ? { ...s, candidates: s.candidates.map((c) => (c.key === key ? { ...c, ...change } : c)) } : s,
-    );
+    setStage((s) => {
+      if (s.kind !== "review") return s;
+      const candidates = s.candidates.map((c): Candidate => {
+        if (c.key !== key) return c;
+        const next = { ...c, ...change };
+        // A category correction can arrive before or after the bag's tidy request finishes.
+        if (next.tidy === "repaired" && next.category !== "bags") {
+          return { ...next, image: c.crop, thumb: c.crop, tidy: "kept" };
+        }
+        return next;
+      });
+      return { ...s, candidates };
+    });
   }
 
   async function rotate(c: Candidate) {
@@ -187,7 +200,7 @@ export function ImportFlow({
           original: await dataUrlToBlob(c.crop),
           sourcePhoto: c.category === "bags" ? c.sourcePhoto : undefined,
           origin: "user" as const,
-          representation: c.repaired ? ("repaired" as const) : c.tidy === "done" ? ("enhanced" as const) : ("crop" as const),
+          representation: c.tidy === "enhanced" || c.tidy === "repaired" ? c.tidy : ("crop" as const),
           partial: clipped(c),
           createdAt: now + i,
         })),
@@ -205,11 +218,11 @@ export function ImportFlow({
               thumb = await dataUrlToBlob(r.thumb);
             await db.transaction("rw", db.items, async () => {
               const saved = await db.items.get(ids[i]);
-              if (saved?.representation === "crop")
+              if (saved?.representation === "crop" && (r.representation !== "repaired" || saved.category === "bags"))
                 await db.items.update(ids[i], {
                   image,
                   thumb,
-                  representation: "enhanced",
+                  representation: r.representation,
                   photoRevision: (saved.photoRevision ?? 0) + 1,
                 });
             });
@@ -324,29 +337,6 @@ export function ImportFlow({
                         </select>
                         {note && <span> · {note.toLowerCase()}</span>}
                       </p>
-                      {privateSite &&
-                        c.category === "bags" &&
-                        c.tidy !== "pending" &&
-                        (c.repaired ? (
-                          <p className="meta">AI strap repair selected</p>
-                        ) : (
-                          <StrapRepair
-                            crop={c.crop}
-                            current={c.thumb}
-                            source={c.sourcePhoto}
-                            name={c.name}
-                            subcategory={c.subcategory}
-                            onUse={(r) =>
-                              patch(c.key, {
-                                image: r.image,
-                                thumb: r.thumb,
-                                tidy: "done",
-                                repaired: true,
-                                sourcePhoto: r.reference ?? c.sourcePhoto,
-                              })
-                            }
-                          />
-                        ))}
                     </li>
                   );
                 })}

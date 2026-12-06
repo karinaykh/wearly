@@ -1,8 +1,6 @@
-import { StrapRepair } from "./StrapRepair";
 import { useLive } from "../../db/useLive";
-import { useTidying } from "../../lib/tidying";
 import { useState } from "react";
-import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
+import { db, type ClosetItem } from "../../db/db";
 import { BlobImage } from "../../components/BlobImage";
 import { Act, IconButton } from "../../components/Icon";
 import { Confirm } from "../../components/Confirm";
@@ -30,7 +28,6 @@ export function GarmentPage({
 }) {
   const current = useLive(() => db.items.get(opened.id), [opened.id]);
   const item = current ?? opened;
-  const tidying = useTidying();
   const [original, setOriginal] = useState(false);
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category);
@@ -129,38 +126,6 @@ export function GarmentPage({
                 : ""}
             </p>
           </div>
-          {import.meta.env.MODE === "sites" && category === "bags" && !tidying.has(item.id) && (
-            <StrapRepair
-              key={item.photoRevision ?? 0}
-              name={item.name}
-              subcategory={item.subcategory}
-              crop={item.original ?? item.image}
-              current={item.thumb}
-              source={item.sourcePhoto}
-              onUse={async (result) => {
-                const image = await dataUrlToBlob(result.image),
-                  thumb = await dataUrlToBlob(result.thumb);
-                await db.transaction("rw", db.items, async () => {
-                  const saved = await db.items.get(item.id);
-                  if (
-                    !saved ||
-                    saved.category !== "bags" ||
-                    (saved.photoRevision ?? 0) !== (item.photoRevision ?? 0)
-                  )
-                    throw new Error("Bag changed");
-                  await db.items.update(saved.id, {
-                    image,
-                    thumb,
-                    original: saved.original ?? saved.image,
-                    sourcePhoto: result.reference ?? saved.sourcePhoto,
-                    representation: "repaired",
-                    photoRevision: (saved.photoRevision ?? 0) + 1,
-                  });
-                });
-                setOriginal(false);
-              }}
-            />
-          )}
         </div>
         {canStyle && (
           <div className="step-foot step-foot-end">

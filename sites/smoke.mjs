@@ -57,7 +57,7 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
       assert.deepEqual(actual.sort(), expected, "All attachments must be individual closet references");
       assert.doesNotMatch(form.get("prompt"), /Final attachment: layout guide|legacy layout direction/);
       if (imageOutage) return Response.json({ error: { code: "model_error" } }, { status: 502 });
-    } else if (form.get("prompt").includes("repair preview")) {
+    } else if (form.get("prompt").includes("Restore the clipped handle or strap")) {
       assert.equal(form.getAll("image[]").length, 2, "A target bag crop and its wider reference");
     }
     const image = form.get("model").endsWith("flare") ? garment : missingWindow ? blankArt : photoPlate;
@@ -204,7 +204,7 @@ try {
       mode: "repair_strap",
     });
     assert.deepEqual(await size(repair.image), [768, 1024]);
-    assert.equal(repair.meta.promptVersion, "bag-strap-v1");
+    assert.equal(repair.meta.promptVersion, "bag-strap-v2");
     const audio = new FormData();
     audio.set("audio", new Blob(["fixture"], { type: "audio/webm" }), "sample.webm");
     assert.equal((await ok("/api/voice", audio)).text, "Please change my shoes.");
