@@ -164,7 +164,7 @@ export default function App() {
         />
       )}
 
-      {import.meta.env.MODE !== "sites" && sharing && <StyleCard look={sharing} onClose={() => setSharing(null)} />}
+      {sharing && <StyleCard look={sharing} onClose={() => setSharing(null)} />}
 
       {picked && (
         <ImportFlow

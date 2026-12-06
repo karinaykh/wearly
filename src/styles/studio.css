@@ -114,7 +114,7 @@
 .bar-end {
   display: flex;
 }
-.magazine-dialog {
+.style-card-dialog {
   width: 100%;
   max-width: none;
   max-height: none;
@@ -122,15 +122,6 @@
   padding: 0;
   border: 0;
   color: var(--ink);
-}
-.magazine-action .ico:disabled {
-  color: var(--text-secondary);
-  cursor: default;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .magazine-action [aria-busy="true"] .icon {
-    animation: breathe 1.4s ease-in-out infinite alternate;
-  }
 }
 .editor-body {
   display: grid;

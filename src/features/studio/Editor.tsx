@@ -10,7 +10,6 @@ import { IconButton } from "../../components/Icon";
 import { lookNote } from "./Studio";
 import { Mic } from "../../components/Mic";
 import { Act, Icon } from "../../components/Icon";
-import { MagazineAction, magazineKey } from "../share/MagazinePage";
 
 const SLOT_NAME: Record<Slot, string> = {
   top: "Top",
@@ -68,7 +67,6 @@ export function Editor({
     }),
   };
   const isSaved = savedSig === sig(slots);
-  const pageKey = import.meta.env.MODE === "sites" ? magazineKey(current, byId) : "";
 
   async function save() {
     // The bookmark is a toggle: tapping it on a saved look takes the look out of the Lookbook.
@@ -191,9 +189,7 @@ export function Editor({
               onClick={save}
               size={15}
             />
-            {import.meta.env.MODE !== "sites" && (
-              <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
-            )}
+            <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
           </span>
         </div>
 
@@ -273,15 +269,12 @@ export function Editor({
             </form>
           ) : (
             <>
-              {import.meta.env.MODE === "sites" && (
-                <MagazineAction key={pageKey} cacheKey={pageKey} look={current} byId={byId} />
-              )}
               {previous ? (
                 <button type="button" className="quiet" onClick={undo}>
                   Undo the restyle
                 </button>
               ) : (
-                import.meta.env.MODE !== "sites" && <span />
+                <span />
               )}
               <Act onClick={openAsk} mark="hanger">
                 Restyle

@@ -35,7 +35,7 @@ export interface SavedLook extends Look {
 class WearlyDB extends Dexie {
   items!: Table<ClosetItem, string>;
   looks!: Table<SavedLook, string>;
-  magazinePages!: Table<{ key: string; image: Blob }, string>;
+  magazinePages!: Table<{ key: string; image: Blob; revision?: number }, string>;
 
   constructor() {
     super("wearly");

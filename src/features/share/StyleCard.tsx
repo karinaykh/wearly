@@ -1,8 +1,7 @@
-import { outfitReferences } from "./outfitReferences";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { editorialPage } from "./editorialPage";
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
-import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
-import { editorialCard } from "../../lib/api";
+import { db } from "../../db/db";
 import { getCutout } from "../../lib/cutout";
 import { layoutFor } from "../../components/Board";
 import { HANGER_OUTLINE } from "../../components/hangerPath";
@@ -134,87 +133,70 @@ async function renderCard(look: Look): Promise<Blob> {
   return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("render failed"))), "image/png"));
 }
 
-const sig = (look: Look) => SLOTS.map((s) => look.slots[s] ?? "").join("|") + look.title;
-/** Editorial cards already drawn in this visit, so reopening a look does not draw it again. */
-const drawn = new Map<string, Blob>();
-
-async function drawEditorial(look: Look, signal: AbortSignal): Promise<Blob> {
-  const ids = SLOTS.map((slot) => look.slots[slot]).filter((id): id is string => !!id);
-  const rows = await db.items.bulkGet(ids);
-  const items = rows.filter((item): item is ClosetItem => !!item);
-  if (items.length !== ids.length) throw new Error("A piece in this look is no longer in the closet");
-  return dataUrlToBlob(await editorialCard(await outfitReferences(look, items), signal));
-}
-
-type Kind = "diary" | "editorial";
+type CardFile = { url: string; file: File; kind: "diary" | "editorial" };
 
 export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }) {
-  const [cards, setCards] = useState<Partial<Record<Kind, { url: string; file: File }>>>({});
-  const [kind, setKind] = useState<Kind>("diary");
-  const [failed, setFailed] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [grid, setGrid] = useState<Blob | null>(null);
+  const [editorial, setEditorial] = useState<Blob | null>(null);
+  const [card, setCard] = useState<CardFile | null>(null);
+  const [gridFailed, setGridFailed] = useState(false);
+  const [error, setError] = useState("");
   const [drawing, setDrawing] = useState(false);
   const [run, setRun] = useState(0);
   const slug = look.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
+  const image = editorial ?? grid;
+  const kind = editorial ? "editorial" : "diary";
+
+  useLayoutEffect(() => {
+    const view = dialog.current!;
+    view.showModal();
+    return () => view.close();
+  }, []);
 
   useEffect(() => {
-    let url: string | null = null;
     let live = true;
     renderCard(look)
-      .then((blob) => {
-        if (!live) return;
-        url = URL.createObjectURL(blob);
-        setCards((c) => ({ ...c, diary: { url: url!, file: new File([blob], `${slug}-wearly.png`, { type: "image/png" }) } }));
-      })
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [look, slug]);
+      .then(blob => { if (live) setGrid(blob); })
+      .catch(() => { if (live) setGridFailed(true); });
+    return () => { live = false; };
+  }, [look]);
 
   useEffect(() => {
-    let url: string | null = null;
-    let live = true;
     const ctrl = new AbortController();
-    const key = sig(look);
-    const show = (blob: Blob) => {
-      url = URL.createObjectURL(blob);
-      setCards((c) => ({ ...c, editorial: { url: url!, file: new File([blob], `${slug}-wearly-editorial.jpg`, { type: blob.type || "image/jpeg" }) } }));
-      // Bring the new card forward unless the person has already picked which one to look at.
-      setKind("editorial");
-    };
-    const cached = run === 0 ? drawn.get(key) : undefined;
-    if (cached) {
-      show(cached);
-      return;
-    }
-    setDrawing(true);
-    drawEditorial(look, ctrl.signal)
-      .then((blob) => {
-        drawn.set(key, blob);
-        if (live) show(blob);
+    setError("");
+    editorialPage(look, run > 0, ctrl.signal, () => setDrawing(true))
+      .then(blob => { if (!ctrl.signal.aborted) setEditorial(blob); })
+      .catch(cause => {
+        if (!ctrl.signal.aborted) setError(cause instanceof Error ? cause.message : "Couldn't sketch this page.");
       })
-      .catch(() => {})
-      .finally(() => {
-        if (live) setDrawing(false);
-      });
-    return () => {
-      live = false;
-      ctrl.abort();
-    };
-  }, [look, slug, run]);
+      .finally(() => { if (!ctrl.signal.aborted) setDrawing(false); });
+    return () => ctrl.abort();
+  }, [look, run]);
 
-  const card = cards[kind] ?? cards.diary;
+  useLayoutEffect(() => {
+    if (!image) return;
+    const url = URL.createObjectURL(image);
+    const name = kind === "editorial" ? `${slug}-wearly-editorial.jpg` : `${slug}-wearly.png`;
+    setCard({ kind, url, file: new File([image], name, { type: image.type }) });
+    return () => URL.revokeObjectURL(url);
+  }, [image, kind, slug]);
+
   const canShare = Boolean(card && navigator.canShare?.({ files: [card.file] }));
 
+  function redraw() {
+    setDrawing(true);
+    setRun(n => n + 1);
+  }
+
   return (
-    <div className="step" role="dialog" aria-modal="true" aria-label="Style Card">
+    <dialog className="step style-card-dialog" ref={dialog} aria-label="Style Card" onCancel={onClose}>
       <div className="step-inner">
         <div className="bar">
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
         </div>
         <div className="step-body card-body">
-          {failed && !card && (
+          {gridFailed && !card && (
             <div className="notice">
               <StillHanger />
               <p className="empty-line">We couldn't create the image.</p>
@@ -222,8 +204,8 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
           )}
           {card && (
             <figure className={`card-fig${drawing ? " sketching" : ""}`}>
-              <img key={card.url} className={`card-img card-${cards[kind] ? kind : "diary"}`} src={card.url} alt={`Style Card for ${look.title}`} />
-              {/* One card: your pieces are laid out at once, then Wearly's hand-drawn page settles in over them. */}
+              <img key={card.url} className={`card-img card-${card.kind}`} src={card.url} alt={`Style Card for ${look.title}`} />
+              {/* One card: your pieces are laid out at once, then the finished magazine page settles in over them. */}
               {drawing && (
                 <figcaption className="sketch-note" role="status">
                   Wearly is sketching your page…
@@ -232,15 +214,18 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
             </figure>
           )}
         </div>
-        {card && (
+        {error && <p className="meta card-note" role="status">{error}</p>}
+        {(card || error) && (
           <div className="step-foot card-foot">
             {!drawing && (
-              <IconButton name="rotate" label="Sketch another version" size={20} onClick={() => setRun((n) => n + 1)} />
+              <IconButton name="rotate" label="Sketch another version" size={20} onClick={redraw} />
             )}
-            <a className="ico" href={card.url} download={card.file.name} aria-label="Save image">
-              <Icon name="download" size={22} />
-            </a>
-            {canShare && (
+            {card && (
+              <a className="ico" href={card.url} download={card.file.name} aria-label="Save image">
+                <Icon name="download" size={22} />
+              </a>
+            )}
+            {card && canShare && (
               <IconButton
                 name="share"
                 label="Share"
@@ -251,6 +236,6 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
