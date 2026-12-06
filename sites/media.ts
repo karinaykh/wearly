@@ -71,7 +71,7 @@ export async function card(input: unknown, ai: AI) {
     photoPage = await decodeRaster(bytes64(reference.inlineData!.data!)).catch(() => null);
     if (!photoPage || photoPage.width !== 1080 || photoPage.height !== 1350)
       throw new ApiProblem(400, "invalid_layout", "Send a 1080 × 1350 photo layout.");
-    parts.push({ text: "Final attachment: layout guide. Preserve these placements, scale, breathing room, photo silhouettes, lettering positions and ivory paper. The earlier attachments contain the full garment details." }, reference);
+    parts.push({ text: "Final attachment: layout guide. Match the placement, scale, visible silhouettes, lettering and small pen and coloured-pencil accents in the open paper. The earlier photographs contain the full garment details." }, reference);
   }
   const judge: Part[] = [{ text: "Allowed title and notes: " + JSON.stringify([look.title, ...brief.annotations.map(a => a.text)]) }];
   for (const { item } of pieces) judge.push({ text: "Reference: " + item.name }, imagePart(item.image!));
@@ -101,7 +101,7 @@ export async function card(input: unknown, ai: AI) {
       images.push(await finishedCard(art, palette));
     }
   }
-  return { image: images[0], images, meta: { model: ai.editorial, elapsedMs: Date.now() - start, promptVersion: "P10-openai-v2", passedChecks, photoLayouts } };
+  return { image: images[0], images, meta: { model: ai.editorial, elapsedMs: Date.now() - start, promptVersion: "P10-openai-v3", passedChecks, photoLayouts } };
 }
 
 const audioTypes: Record<string, string> = {
