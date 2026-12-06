@@ -15,7 +15,7 @@ import { TabBar, type Tab } from "./components/TabBar";
 import { Wordmark } from "./components/Wordmark";
 import { Icon, IconButton } from "./components/Icon";
 import { Confirm } from "./components/Confirm";
-import { loadSampleCloset } from "./lib/sample";
+import { loadSampleCloset, newSamplePieces } from "./lib/sample";
 
 const ENTERED = "wearly.entered";
 const ONBOARDED = "wearly.onboarded";
@@ -45,6 +45,11 @@ export default function App() {
   const picker = useRef<HTMLInputElement>(null);
   const hint = useRef<string | undefined>(undefined);
   const hasSample = (useLive(() => db.items.where("origin").equals("sample").count(), []) ?? 0) > 0;
+  // A closet that already holds an older sample is offered the pieces added since.
+  const [moreSample, setMoreSample] = useState(0);
+  useEffect(() => {
+    if (menu) void newSamplePieces().then(setMoreSample);
+  }, [menu]);
 
   useEffect(() => {
     if (!toast) return;
@@ -195,7 +200,7 @@ export default function App() {
       {menu && (
         <div className="sheet-backdrop" onClick={() => setMenu(false)}>
           <div className="sheet menu" role="dialog" aria-label="More" onClick={(e) => e.stopPropagation()}>
-            {!hasSample && (
+            {(!hasSample || moreSample > 0) && (
               <button
                 type="button"
                 className="quiet"
@@ -204,7 +209,7 @@ export default function App() {
                   void useSample();
                 }}
               >
-                Add the sample closet
+                {hasSample ? "Add new sample pieces" : "Add the sample closet"}
               </button>
             )}
             <button

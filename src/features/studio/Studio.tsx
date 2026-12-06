@@ -55,7 +55,6 @@ export function Studio({
   const [occasion, setOccasion] = useState<string | null>(null);
   const [mood, setMood] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [elapsed, setElapsed] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const [city, setCity] = useState(savedCity);
   const [editingCity, setEditingCity] = useState(false);
@@ -110,10 +109,7 @@ export function Studio({
   const families = [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([f]) => f);
 
   async function create() {
-    const started = Date.now();
-    setElapsed(0);
     setStage({ kind: "loading" });
-    const tick = setInterval(() => setElapsed(Math.round((Date.now() - started) / 1000)), 1000);
     abort.current = new AbortController();
     try {
       const wardrobe: WardrobeSnapshotItem[] = await Promise.all(
@@ -155,7 +151,6 @@ export function Studio({
     } catch (e) {
       if ((e as Error).name !== "AbortError") setStage({ kind: "problem", line: "Your stylist needs a moment." });
     } finally {
-      clearInterval(tick);
     }
   }
 
@@ -164,7 +159,7 @@ export function Studio({
       <section className="page waiting-page">
         <Rail width={220} />
         <p className="status" role="status">
-          Putting your looks together… <span>{elapsed}s</span>
+          Putting your looks together…
         </p>
         <button
           type="button"

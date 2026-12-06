@@ -74,7 +74,7 @@ async function response(label: string, model: string, instructions: string, cont
 }
 
 const { items } = JSON.parse(await readFile(new URL("manifest.json", directory), "utf8")) as { items: Sample[] };
-assert.equal(items.length, 11, "Expected the labelled 11-piece sample closet");
+assert(items.length >= 11, "Expected the labelled sample closet");
 const categories = new Map(items.map(item => [item.id, item.category]));
 assert.equal(categories.size, items.length, "Sample IDs must be unique");
 const thumbs = new Map<string, Buffer>();

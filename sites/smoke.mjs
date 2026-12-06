@@ -76,7 +76,7 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
   let result;
   if (user[0].text?.startsWith("Styling request:")) {
     const styling = JSON.parse(user[0].text.split("\n").slice(1).join("\n"));
-    assert.equal(user.filter(c => c.type === "input_image").length, 11);
+    assert.equal(user.filter(c => c.type === "input_image").length, Math.min(items.length, 24));
     const next = styling.mode === "revise" ? { ...slots, shoes: "sample_shoes_01" } : slots;
     result = { status: "success", looks: [{ title: "Mustard After Dark", slots: next }] };
   } else if (user[0].text?.startsWith("Final outfit snapshot:")) {
@@ -119,7 +119,7 @@ try {
     slotActions: [{ slot: "shoes", action: "replace" }], instruction: "Swap only my shoes." })).looks[0];
   assert(next && next.slots.shoes && next.slots.shoes !== look.slots.shoes);
   assert.deepEqual({ ...next.slots, shoes: null }, { ...look.slots, shoes: null });
-  console.log((live ? "Live" : "Offline") + " Worker style and shoe-only revision passed for the 11-piece closet.");
+  console.log((live ? "Live" : "Offline") + " Worker style and shoe-only revision passed for the sample closet.");
   if (!live) {
     const form = new FormData();
     form.set("image", new Blob([garment], { type: "image/jpeg" }), "top.jpg");

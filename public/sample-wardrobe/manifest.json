@@ -516,6 +516,655 @@
    },
    "image": "/sample-wardrobe/sample_bag_02.jpg",
    "thumb": "/sample-wardrobe/sample_bag_02_t.jpg"
+  },
+  {
+   "id": "sample_top_04",
+   "name": "Black sleeveless top",
+   "category": "tops",
+   "subcategory": "tank",
+   "visual": {
+    "primaryColor": "black",
+    "secondaryColors": [],
+    "colorName": "black",
+    "pattern": "solid",
+    "silhouette": "straight",
+    "details": {
+     "sleeveLength": "sleeveless",
+     "neckline": "wide round"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "work"
+    ],
+    "description": "Simple sleeveless top with a wide neckline."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_top_04.jpg",
+   "thumb": "/sample-wardrobe/sample_top_04_t.jpg",
+   "original": "/sample-wardrobe/sample_top_04_o.jpg"
+  },
+  {
+   "id": "sample_top_05",
+   "name": "Burgundy ribbed tank top",
+   "category": "tops",
+   "subcategory": "tank",
+   "visual": {
+    "primaryColor": "red",
+    "secondaryColors": [],
+    "colorName": "burgundy",
+    "pattern": "solid",
+    "silhouette": "cropped",
+    "details": {
+     "sleeveLength": "sleeveless",
+     "neckline": "round",
+     "texture": "ribbed"
+    }
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "brunch_social"
+    ],
+    "description": "Ribbed sleeveless top with a rounded neckline."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_top_05.jpg",
+   "thumb": "/sample-wardrobe/sample_top_05_t.jpg",
+   "original": "/sample-wardrobe/sample_top_05_o.jpg"
+  },
+  {
+   "id": "sample_top_06",
+   "name": "Brown floral smocked camisole",
+   "category": "tops",
+   "subcategory": "camisole",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [
+     "white"
+    ],
+    "colorName": "warm brown",
+    "pattern": "floral",
+    "silhouette": "smocked with flared hem",
+    "details": {
+     "sleeveLength": "sleeveless",
+     "neckline": "straight",
+     "texture": "smocked"
+    }
+   },
+   "styling": {
+    "styles": [
+     "romantic",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "brunch_social"
+    ],
+    "description": "Floral strappy top with a smocked bodice and flared hem."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "very_light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_top_06.jpg",
+   "thumb": "/sample-wardrobe/sample_top_06_t.jpg",
+   "original": "/sample-wardrobe/sample_top_06_o.jpg"
+  },
+  {
+   "id": "sample_top_07",
+   "name": "Black NUS logo T-shirt",
+   "category": "tops",
+   "subcategory": "t_shirt",
+   "visual": {
+    "primaryColor": "black",
+    "secondaryColors": [
+     "white"
+    ],
+    "colorName": "black",
+    "pattern": "graphic",
+    "silhouette": "straight",
+    "details": {
+     "sleeveLength": "short",
+     "neckline": "crew"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "activewear_exercise"
+    ],
+    "description": "Short-sleeve T-shirt with a small university chest logo."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_top_07.jpg",
+   "thumb": "/sample-wardrobe/sample_top_07_t.jpg",
+   "original": "/sample-wardrobe/sample_top_07_o.jpg"
+  },
+  {
+   "id": "sample_top_08",
+   "name": "Pink knotted Nike T-shirt",
+   "category": "tops",
+   "subcategory": "t_shirt",
+   "visual": {
+    "primaryColor": "pink",
+    "secondaryColors": [],
+    "colorName": "dusty pink",
+    "pattern": "solid",
+    "silhouette": "knotted",
+    "details": {
+     "sleeveLength": "short",
+     "neckline": "crew"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "activewear_exercise"
+    ],
+    "description": "Short-sleeve top with a small swoosh and a knotted front hem."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "base"
+   },
+   "image": "/sample-wardrobe/sample_top_08.jpg",
+   "thumb": "/sample-wardrobe/sample_top_08_t.jpg",
+   "original": "/sample-wardrobe/sample_top_08_o.jpg"
+  },
+  {
+   "id": "sample_bottom_03",
+   "name": "Black NUS running shorts",
+   "category": "bottoms",
+   "subcategory": "shorts",
+   "visual": {
+    "primaryColor": "black",
+    "secondaryColors": [
+     "white"
+    ],
+    "colorName": "black",
+    "pattern": "graphic",
+    "silhouette": "loose",
+    "details": {
+     "cut": "curved hems"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "activewear_exercise",
+     "everyday"
+    ],
+    "description": "Loose shorts with a gathered waistband and university logo."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_03.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_03_t.jpg",
+   "original": "/sample-wardrobe/sample_bottom_03_o.jpg"
+  },
+  {
+   "id": "sample_bottom_04",
+   "name": "Black drawstring running shorts",
+   "category": "bottoms",
+   "subcategory": "shorts",
+   "visual": {
+    "primaryColor": "black",
+    "secondaryColors": [],
+    "colorName": "black",
+    "pattern": "solid",
+    "silhouette": "loose",
+    "details": {
+     "cut": "curved overlapping hems",
+     "closure": "drawstring"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "activewear_exercise",
+     "everyday"
+    ],
+    "description": "Loose shorts with a gathered waistband, drawstring and curved hems."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_04.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_04_t.jpg",
+   "original": "/sample-wardrobe/sample_bottom_04_o.jpg"
+  },
+  {
+   "id": "sample_bottom_05",
+   "name": "Cream panelled skirt",
+   "category": "bottoms",
+   "subcategory": "skirt",
+   "visual": {
+    "primaryColor": "cream",
+    "secondaryColors": [],
+    "colorName": "warm off-white",
+    "pattern": "solid",
+    "silhouette": "straight",
+    "details": {}
+   },
+   "styling": {
+    "styles": [
+     "minimalist",
+     "classic"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "work",
+     "brunch_social",
+     "dinner_date"
+    ],
+    "description": "A clean-lined skirt with visible panel seams."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "moderate",
+    "suitability": [
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_05.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_05_t.jpg",
+   "original": "/sample-wardrobe/sample_bottom_05_o.jpg"
+  },
+  {
+   "id": "sample_bottom_06",
+   "name": "Taupe pleated shorts",
+   "category": "bottoms",
+   "subcategory": "shorts",
+   "visual": {
+    "primaryColor": "grey",
+    "secondaryColors": [],
+    "colorName": "taupe grey",
+    "pattern": "solid",
+    "silhouette": "relaxed",
+    "details": {
+     "cut": "pleated"
+    }
+   },
+   "styling": {
+    "styles": [
+     "tailored",
+     "relaxed"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "brunch_social",
+     "travel"
+    ],
+    "description": "Pleated shorts with a relaxed, tailored appearance."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_06.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_06_t.jpg",
+   "original": "/sample-wardrobe/sample_bottom_06_o.jpg"
+  },
+  {
+   "id": "sample_bottom_07",
+   "name": "Dark grey pleated shorts",
+   "category": "bottoms",
+   "subcategory": "shorts",
+   "visual": {
+    "primaryColor": "grey",
+    "secondaryColors": [],
+    "colorName": "dark charcoal grey",
+    "pattern": "solid",
+    "silhouette": "relaxed",
+    "details": {
+     "cut": "pleated"
+    }
+   },
+   "styling": {
+    "styles": [
+     "tailored",
+     "relaxed"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "brunch_social",
+     "travel"
+    ],
+    "description": "Dark pleated shorts with belt loops."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer"
+    ],
+    "estimatedWarmth": "light",
+    "coverage": "low",
+    "suitability": [
+     "hot",
+     "mild"
+    ],
+    "layeringRole": "standalone"
+   },
+   "image": "/sample-wardrobe/sample_bottom_07.jpg",
+   "thumb": "/sample-wardrobe/sample_bottom_07_t.jpg",
+   "original": "/sample-wardrobe/sample_bottom_07_o.jpg"
+  },
+  {
+   "id": "sample_bag_03",
+   "name": "Taupe textured shoulder bag",
+   "category": "bags",
+   "subcategory": "shoulder_bag",
+   "visual": {
+    "primaryColor": "brown",
+    "secondaryColors": [],
+    "colorName": "taupe",
+    "pattern": "solid",
+    "silhouette": "structured",
+    "details": {
+     "texture": "pebbled",
+     "bagShape": "rectangular",
+     "strapType": "adjustable shoulder strap",
+     "closure": "zip",
+     "hardware": "gold-tone"
+    }
+   },
+   "styling": {
+    "styles": [
+     "classic",
+     "minimalist"
+    ],
+    "formality": "smart_casual",
+    "occasions": [
+     "everyday",
+     "work",
+     "brunch_social"
+    ],
+    "description": "Structured taupe shoulder bag with a pebbled appearance and gold-tone hardware."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "unknown",
+    "suitability": [],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_bag_03.jpg",
+   "thumb": "/sample-wardrobe/sample_bag_03_t.jpg",
+   "original": "/sample-wardrobe/sample_bag_03_o.jpg"
+  },
+  {
+   "id": "sample_bag_04",
+   "name": "Beige patterned backpack",
+   "category": "bags",
+   "subcategory": "backpack",
+   "visual": {
+    "primaryColor": "beige",
+    "secondaryColors": [
+     "blue",
+     "brown",
+     "cream"
+    ],
+    "colorName": "oat beige with turquoise and brown",
+    "pattern": "geometric",
+    "silhouette": "rounded",
+    "details": {
+     "texture": "woven appearance",
+     "closure": "zip",
+     "bagShape": "rounded rectangular",
+     "strapType": "shoulder straps and top handle"
+    }
+   },
+   "styling": {
+    "styles": [
+     "relaxed",
+     "statement"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "travel",
+     "brunch_social"
+    ],
+    "description": "Rounded backpack with fan-patterned panels and a front pocket."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "unknown",
+    "suitability": [
+     "unknown"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_bag_04.jpg",
+   "thumb": "/sample-wardrobe/sample_bag_04_t.jpg",
+   "original": "/sample-wardrobe/sample_bag_04_o.jpg"
+  },
+  {
+   "id": "sample_shoes_03",
+   "name": "Beige lace-up sneakers",
+   "category": "shoes",
+   "subcategory": "sneakers",
+   "visual": {
+    "primaryColor": "beige",
+    "secondaryColors": [
+     "cream",
+     "grey"
+    ],
+    "colorName": "light beige",
+    "pattern": "solid",
+    "silhouette": "low-top",
+    "details": {
+     "closure": "lace-up",
+     "toeShape": "rounded",
+     "texture": "mesh and paneled overlays"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty",
+     "relaxed"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "travel",
+     "activewear_exercise"
+    ],
+    "description": "Low-top sneakers with mesh panels and lace-up fronts."
+   },
+   "climate": {
+    "seasons": [
+     "spring",
+     "summer",
+     "autumn"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "moderate",
+    "suitability": [
+     "mild"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_shoes_03.jpg",
+   "thumb": "/sample-wardrobe/sample_shoes_03_t.jpg",
+   "original": "/sample-wardrobe/sample_shoes_03_o.jpg"
+  },
+  {
+   "id": "sample_shoes_04",
+   "name": "Black Skechers lace-up sneakers",
+   "category": "shoes",
+   "subcategory": "sneakers",
+   "visual": {
+    "primaryColor": "black",
+    "secondaryColors": [
+     "white",
+     "pink",
+     "purple"
+    ],
+    "colorName": "black",
+    "pattern": "solid",
+    "silhouette": "low-top",
+    "details": {
+     "closure": "lace-up",
+     "toeShape": "round",
+     "texture": "mesh-like",
+     "arrangement": "matching pair"
+    }
+   },
+   "styling": {
+    "styles": [
+     "sporty"
+    ],
+    "formality": "casual",
+    "occasions": [
+     "everyday",
+     "travel",
+     "activewear_exercise"
+    ],
+    "description": "Black athletic sneakers with contrasting light soles and pink accents."
+   },
+   "climate": {
+    "seasons": [
+     "all_season"
+    ],
+    "estimatedWarmth": "unknown",
+    "coverage": "moderate",
+    "suitability": [
+     "unknown"
+    ],
+    "layeringRole": "unknown"
+   },
+   "image": "/sample-wardrobe/sample_shoes_04.jpg",
+   "thumb": "/sample-wardrobe/sample_shoes_04_t.jpg",
+   "original": "/sample-wardrobe/sample_shoes_04_o.jpg"
   }
  ]
 }
