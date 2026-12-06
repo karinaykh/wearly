@@ -15,7 +15,7 @@ export interface Cutout {
 const cache = new Map<string, Promise<Cutout>>();
 
 function keyOf(item: ClosetItem) {
-  return `${item.id}:${item.image.size}`;
+  return `${item.id}:${item.photoRevision ?? 0}:${item.image.size}`;
 }
 
 /**

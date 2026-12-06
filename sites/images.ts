@@ -1,5 +1,5 @@
 import { Image } from "imagescript";
-import { ART_H, CARD_H, CARD_W, edgePixels, footerLayers } from "../server/lib/cardLayout.ts";
+import { ART_H, CARD_H, CARD_W, footerLayers } from "../server/lib/cardLayout.ts";
 import type { ModelItem } from "../server/workflows/intake.ts";
 
 const BG = 0xf2f0edff;
@@ -50,7 +50,17 @@ async function catalogue(item: Image, inset: number, maxScale = Infinity) {
 }
 
 export async function cropItem(source: Image, item: ModelItem) {
-  const [y0, x0, y1, x1] = item.box2d;
+  let [y0, x0, y1, x1] = item.box2d;
+  // Thin handles sometimes extend past the detector's box. Keep surrounding source
+  // pixels before fitting the crop into the catalogue frame.
+  if (item.category === "bags") {
+    const marginX = (x1 - x0) * 0.08;
+    const marginY = (y1 - y0) * 0.14;
+    x0 = Math.max(0, x0 - marginX);
+    y0 = Math.max(0, y0 - marginY);
+    x1 = Math.min(1000, x1 + marginX);
+    y1 = Math.min(1000, y1 + marginY);
+  }
   const x = Math.floor(x0 * source.width / 1000), y = Math.floor(y0 * source.height / 1000);
   const width = Math.min(source.width - x, Math.max(1, Math.ceil((x1 - x0) * source.width / 1000)));
   const height = Math.min(source.height - y, Math.max(1, Math.ceil((y1 - y0) * source.height / 1000)));
@@ -65,10 +75,8 @@ export async function cleanedItem(bytes: Uint8Array) {
 
 export async function cardArtwork(bytes: Uint8Array) {
   const art = await decodeRaster(bytes);
-  const edge = art.clone().resize(540, 675);
   return {
     art,
-    inside: !edgePixels(edge.bitmap, edge.width, edge.height, 4),
     preview: await jpegUrl(fit(art.clone(), 720, 900, 1), 80),
   };
 }

@@ -40,7 +40,7 @@ export function layoutFor(slots: Slots): Partial<Record<Slot, Region>> {
 
 export function useCutouts(items: (ClosetItem | undefined)[]): Map<string, Cutout> {
   const [map, setMap] = useState<Map<string, Cutout>>(new Map());
-  const sig = items.map((i) => (i ? `${i.id}:${i.image.size}` : "")).join("|");
+  const sig = items.map((i) => (i ? `${i.id}:${i.photoRevision ?? 0}:${i.image.size}` : "")).join("|");
   useEffect(() => {
     let live = true;
     Promise.all(items.filter(Boolean).map(async (i) => [i!.id, await getCutout(i!)] as const)).then((pairs) => {

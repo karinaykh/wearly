@@ -46,3 +46,15 @@ export async function scaleDataUrl(dataUrl: string, w: number, h: number): Promi
   canvas.getContext("2d")!.drawImage(img, 0, 0, w, h);
   return canvas.toDataURL("image/jpeg", 0.84);
 }
+
+/** Make a bounded JPEG reference for a model request. */
+export async function blobToJpeg(blob: Blob, maxEdge = 1024): Promise<string> {
+  const bmp = await createImageBitmap(blob);
+  const k = Math.min(1, maxEdge / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * k);
+  canvas.height = Math.round(bmp.height * k);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  return canvas.toDataURL("image/jpeg", 0.88);
+}

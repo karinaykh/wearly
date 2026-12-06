@@ -29,13 +29,15 @@ export function Editor({
   savedId,
   onClose,
   onShare,
+  covered = false,
   onSaved,
 }: {
   look: Look;
   locked: string[];
   savedId?: string;
   onClose: () => void;
-  onShare: (look: Look) => void;
+  onShare: (look: Look, illustrate?: boolean) => void;
+  covered?: boolean;
   onSaved: (saved: boolean) => void;
 }) {
   const items = useLive(() => db.items.toArray(), []) ?? [];
@@ -148,13 +150,26 @@ export function Editor({
   const options = swapping ? items.filter((i) => i.category === SLOT_CATEGORY[swapping]) : [];
 
   return (
-    <div className="step" role="dialog" aria-modal="true" aria-label={look.title}>
+    <div
+      className="step"
+      role="dialog"
+      aria-modal="true"
+      aria-label={look.title}
+      inert={covered}
+      aria-hidden={covered || undefined}
+    >
       <div className="step-inner">
         <div className="bar">
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
           <h1 className="look-title editor-title">{look.title}</h1>
           <span className="bar-end">
-            <IconButton name="bookmark" label={isSaved ? "Remove from Lookbook" : "Save look"} on={isSaved} onClick={save} size={15} />
+            <IconButton
+              name="bookmark"
+              label={isSaved ? "Remove from Lookbook" : "Save look"}
+              on={isSaved}
+              onClick={save}
+              size={15}
+            />
             <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
           </span>
         </div>
@@ -168,7 +183,9 @@ export function Editor({
               const isLocked = locked.has(item.id);
               return (
                 <>
-                  {!isLocked && <IconButton name="swap" label={`Swap ${item.name}`} small onClick={() => setSwapping(slot)} />}
+                  {!isLocked && (
+                    <IconButton name="swap" label={`Swap ${item.name}`} small onClick={() => setSwapping(slot)} />
+                  )}
                   <IconButton
                     name={isLocked ? "lock" : "unlock"}
                     label={isLocked ? `Stop keeping ${item.name}` : `Keep ${item.name}`}
@@ -233,12 +250,17 @@ export function Editor({
             </form>
           ) : (
             <>
+              {import.meta.env.MODE === "sites" && (
+                <button type="button" className="quiet" onClick={() => onShare(current, true)}>
+                  Illustrate this look
+                </button>
+              )}
               {previous ? (
                 <button type="button" className="quiet" onClick={undo}>
                   Undo the restyle
                 </button>
               ) : (
-                <span />
+                import.meta.env.MODE !== "sites" && <span />
               )}
               <Act onClick={openAsk} mark="hanger">
                 Restyle
@@ -255,7 +277,12 @@ export function Editor({
 
       {swapping && (
         <div className="sheet-backdrop" onClick={() => setSwapping(null)}>
-          <div className="sheet" role="dialog" aria-label={`Swap ${SLOT_NAME[swapping]}`} onClick={(e) => e.stopPropagation()}>
+          <div
+            className="sheet"
+            role="dialog"
+            aria-label={`Swap ${SLOT_NAME[swapping]}`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="sheet-head">
               <span className="sheet-title">{SLOT_NAME[swapping]}</span>
               <IconButton name="close" label="Close" onClick={() => setSwapping(null)} size={16} />

@@ -2,11 +2,13 @@
 
 ## Private OpenAI pilot
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The Diary card arranges the real garment photos on an ivory page with handwritten notes, a palette and signature. It is made on the device. **Illustrate this look** arranges the garment photos in an editorial collage with handwritten notes, then requests one AI rendering using that composition as a guide. If the illustration fails the garment or lettering checks, Wearly delivers the photo collage. You can switch back to the photos or save either version.
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The outfit opens as a framed grid of the actual garment photos. **Illustrate this look** sends one reference per selected piece to OpenAI for a newly composed fashion illustration. The grid and the AI illustration can each be viewed and saved. Opening the grid or revisiting an existing illustration uses zero image generations.
+
+Bag intake keeps a wider crop and the wider uploaded frame locally. **Repair strap** is available during review and on a saved bag. A full-strap reference can recover details visible in the photo. A missing section is an AI reconstruction. Choosing **Use repaired photo** applies the preview while retaining the original crop.
 
 The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
 
-Run `npm ci`, `npm run build` and `npm start` for the private build. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture needs FFmpeg with the flite filter.
+Run `npm ci`, `npm run build` and `npm start` for the private build. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture uses the built Site worker and needs FFmpeg with the flite filter.
 
 ## Original hackathon demo
 

@@ -14,10 +14,14 @@ export interface ClosetItem {
   thumb: Blob; // 384x512
   /** The reviewed photo crop, kept when the display image is an AI clean-up. */
   original?: Blob;
+  /** Wider uploaded frame kept locally for bag handle recovery when available. */
+  sourcePhoto?: Blob;
+  /** Changes whenever the visible catalogue photograph changes. */
+  photoRevision?: number;
   /** "sample" pieces are the labelled demo closet; "user" pieces were imported in this browser. */
   origin: "user" | "sample";
   /** How the display image was made. A crop keeps its original background. */
-  representation: "crop" | "enhanced";
+  representation: "crop" | "enhanced" | "repaired";
   partial: boolean;
   createdAt: number;
 }

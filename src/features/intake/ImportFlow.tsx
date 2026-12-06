@@ -1,3 +1,4 @@
+import { StrapRepair } from "../closet/StrapRepair";
 import { Tidying } from "../../components/Tidying";
 import { doneTidying, markTidying } from "../../lib/tidying";
 import { useEffect, useRef, useState } from "react";
@@ -9,8 +10,18 @@ import { Rail, StillHanger } from "../../components/Rail";
 import { Act, Icon, IconButton } from "../../components/Icon";
 import { enhance, type EnhanceResult } from "../../lib/enhance";
 
-/** `crop` is the photo crop as detected; `image` becomes the clean catalogue view once `tidy` is "done". */
-type Candidate = DetectedItem & { key: string; selected: boolean; crop: string; tidy: "pending" | "done" | "kept" };
+const privateSite = import.meta.env.MODE === "sites";
+const clipped = (item: DetectedItem) =>
+  item.edgeContact || item.visibility === "partial" || item.reviewReasons.includes("cropped_by_frame");
+
+type Candidate = DetectedItem & {
+  key: string;
+  selected: boolean;
+  crop: string;
+  sourcePhoto?: Blob;
+  repaired?: boolean;
+  tidy: "pending" | "done" | "kept";
+};
 
 type Stage =
   | { kind: "working"; preview: string | null }
@@ -77,26 +88,43 @@ export function ImportFlow({
       try {
         // Each photo is read on its own, at the same time; one unreadable photo does not lose the others.
         const results = await Promise.allSettled(
-          files.map(async (f) => analysePhoto(await prepareUpload(f), hint, abort.signal)),
+          files.map(async (f) => {
+            const source = await prepareUpload(f);
+            const result = await analysePhoto(source, hint, abort.signal);
+            return { source, items: result.items };
+          }),
         );
-        const found = results.flatMap((r, p) => (r.status === "fulfilled" ? r.value.items.map((item, i) => ({ item, key: `${p}-${i}` })) : []));
+        const found = results.flatMap((r, p) =>
+          r.status === "fulfilled"
+            ? r.value.items.map((item, i) => ({ item, source: r.value.source, key: `${p}-${i}` }))
+            : [],
+        );
         if (found.length === 0) {
           const failed = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
           if (failed) throw failed.reason;
           setStage({ kind: "notice", line: "We couldn't spot any wardrobe pieces." });
           return;
         }
-        const candidates: Candidate[] = found.map(({ item, key }) => ({
+        if (abort.signal.aborted) return;
+        const candidates: Candidate[] = found.map(({ item, source, key }) => ({
           ...item,
           key,
           selected: true,
           crop: item.image,
-          tidy: "pending",
+          sourcePhoto: privateSite ? source : undefined,
+          tidy: privateSite && item.category === "bags" && clipped(item) ? "kept" : "pending",
         }));
         setStage({ kind: "review", candidates });
         // Tidy each piece into a clean catalogue image while the person reviews. A failure keeps the crop.
         for (const c of candidates) {
-          const job = enhance({ image: c.image, name: c.name, category: c.category, subcategory: c.subcategory })
+          if (c.tidy !== "pending") continue;
+          const job = enhance({
+            image: c.image,
+            name: c.name,
+            category: c.category,
+            subcategory: c.subcategory,
+            reference: c.category === "bags" ? c.sourcePhoto : undefined,
+          })
             .then((r) => {
               patch(c.key, { image: r.image, thumb: r.thumb, tidy: "done" });
               return r as EnhanceResult | null;
@@ -157,9 +185,10 @@ export function ImportFlow({
           image: await dataUrlToBlob(c.image),
           thumb: await dataUrlToBlob(c.thumb),
           original: await dataUrlToBlob(c.crop),
+          sourcePhoto: c.category === "bags" ? c.sourcePhoto : undefined,
           origin: "user" as const,
-          representation: c.tidy === "done" ? ("enhanced" as const) : ("crop" as const),
-          partial: c.visibility === "partial" || c.edgeContact,
+          representation: c.repaired ? ("repaired" as const) : c.tidy === "done" ? ("enhanced" as const) : ("crop" as const),
+          partial: clipped(c),
           createdAt: now + i,
         })),
       );
@@ -172,10 +201,17 @@ export function ImportFlow({
           .get(c.key)
           ?.then(async (r) => {
             if (!r) return;
-            await db.items.update(ids[i], {
-              image: await dataUrlToBlob(r.image),
-              thumb: await dataUrlToBlob(r.thumb),
-              representation: "enhanced",
+            const image = await dataUrlToBlob(r.image),
+              thumb = await dataUrlToBlob(r.thumb);
+            await db.transaction("rw", db.items, async () => {
+              const saved = await db.items.get(ids[i]);
+              if (saved?.representation === "crop")
+                await db.items.update(ids[i], {
+                  image,
+                  thumb,
+                  representation: "enhanced",
+                  photoRevision: (saved.photoRevision ?? 0) + 1,
+                });
             });
           })
           .finally(() => doneTidying(ids[i]));
@@ -274,20 +310,43 @@ export function ImportFlow({
                         onChange={(e) => patch(c.key, { name: e.target.value })}
                       />
                       <p className="cand-facts">
-                      <select
-                        className="cand-cat"
-                        value={c.category}
-                        aria-label="Category"
-                        onChange={(e) => patch(c.key, { category: e.target.value as Category })}
-                      >
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {CATEGORY_LABEL[cat]}
-                          </option>
-                        ))}
-                      </select>
-                      {note && <span> · {note.toLowerCase()}</span>}
+                        <select
+                          className="cand-cat"
+                          value={c.category}
+                          aria-label="Category"
+                          onChange={(e) => patch(c.key, { category: e.target.value as Category })}
+                        >
+                          {CATEGORIES.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {CATEGORY_LABEL[cat]}
+                            </option>
+                          ))}
+                        </select>
+                        {note && <span> · {note.toLowerCase()}</span>}
                       </p>
+                      {privateSite &&
+                        c.category === "bags" &&
+                        c.tidy !== "pending" &&
+                        (c.repaired ? (
+                          <p className="meta">AI strap repair selected</p>
+                        ) : (
+                          <StrapRepair
+                            crop={c.crop}
+                            current={c.thumb}
+                            source={c.sourcePhoto}
+                            name={c.name}
+                            subcategory={c.subcategory}
+                            onUse={(r) =>
+                              patch(c.key, {
+                                image: r.image,
+                                thumb: r.thumb,
+                                tidy: "done",
+                                repaired: true,
+                                sourcePhoto: r.reference ?? c.sourcePhoto,
+                              })
+                            }
+                          />
+                        ))}
                     </li>
                   );
                 })}

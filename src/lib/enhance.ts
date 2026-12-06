@@ -1,3 +1,4 @@
+import { blobToJpeg } from "./image";
 import type { Category } from "../../shared/contracts.ts";
 
 export interface EnhanceInput {
@@ -5,6 +6,8 @@ export interface EnhanceInput {
   name: string;
   category: Category;
   subcategory?: string;
+  mode?: "repair_strap";
+  reference?: Blob;
 }
 export interface EnhanceResult {
   image: string;
@@ -17,10 +20,12 @@ let active = 0;
 const waiting: (() => void)[] = [];
 
 async function call(input: EnhanceInput): Promise<EnhanceResult> {
+  const { reference, ...item } = input;
+  const sourceImage = reference ? await blobToJpeg(reference, 1280) : undefined;
   const res = await fetch("/api/intake/enhance", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...item, sourceImage }),
   });
   if (!res.ok) throw new Error("enhance failed");
   const body = (await res.json()) as EnhanceResult;

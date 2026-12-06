@@ -69,7 +69,6 @@ export interface CardItem {
     colorName?: string | null;
     pattern?: string;
     silhouette?: string | null;
-    details?: Record<string, string>;
   };
   image?: string;
 }
@@ -84,19 +83,19 @@ const post = (url: string, body: unknown, signal?: AbortSignal) =>
 
 interface CardResult {
   image: string;
-  meta?: { passedChecks?: number; photoLayouts?: number };
+  meta?: { passedChecks?: number; source?: "ai" };
 }
 
-/** Make a card with the actual garment photos and the approved editorial notes. */
+/** The private illustrator composes directly from the selected catalogue photos. */
 export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<CardResult> {
+  if (import.meta.env.MODE === "sites") {
+    const result = await parse<CardResult>(await post("/api/editorial/card", { ...req, count: 1 }, signal));
+    if (result.meta?.source !== "ai" || !result.image) throw new Error("The illustration was unavailable.");
+    return result;
+  }
   const response = await parse<{ creativeDirection: string; publicOccasionLabel: string | null;
     annotations: { itemId: string; text: string }[] }>(await post("/api/editorial/brief", req, signal));
   const { creativeDirection, annotations, publicOccasionLabel } = response;
   const brief = { creativeDirection, annotations, publicOccasionLabel };
-  let layoutGuide: string | undefined;
-  if (import.meta.env.MODE === "sites") {
-    const { photoLayout } = await import("../features/share/photoLayout");
-    layoutGuide = await photoLayout(req, annotations).catch(() => undefined);
-  }
-  return parse<CardResult>(await post("/api/editorial/card", { ...req, brief, layoutGuide, count: 1 }, signal));
+  return parse<CardResult>(await post("/api/editorial/card", { ...req, brief, count: 1 }, signal));
 }

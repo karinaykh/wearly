@@ -23,6 +23,8 @@ const flatArt = await sharp({ create: { width: 240, height: 300, channels: 3, ba
 const garment = await readFile(new URL(top.id + ".jpg", fixtures));
 let imageCalls = 0;
 let rejectArtwork = false;
+let imageOutage = false;
+let checkBagCrop = false;
 if (!live) globalThis.fetch = async (endpoint, options) => {
   const path = new URL(endpoint).pathname;
   assert.equal(new URL(endpoint).origin, "https://api.openai.com");
@@ -32,9 +34,20 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     const form = options.body;
     assert.equal(form.get("n"), "1");
     assert.ok(form.getAll("image[]").every(b => b instanceof Blob && b.size));
-    if (rejectArtwork) {
-      assert.equal(form.getAll("image[]").length, 5, "Four garment photos and one layout guide");
-      assert.match(form.get("prompt"), /Final attachment: layout guide/);
+    if (form.get("model").endsWith("sunburst")) {
+      assert.equal(form.getAll("image[]").length, 4, "Exactly the four selected garment photos");
+      const actual = await Promise.all(
+        form.getAll("image[]").map(async (f) => Buffer.from(await f.arrayBuffer()).toString("base64")),
+      );
+      const expected = Object.values(slots)
+        .filter(Boolean)
+        .map((id) => wardrobe.find((i) => i.id === id).thumb.split(",")[1])
+        .sort();
+      assert.deepEqual(actual.sort(), expected, "All attachments must be individual closet references");
+      assert.doesNotMatch(form.get("prompt"), /Final attachment: layout guide|legacy layout direction/);
+      if (imageOutage) return Response.json({ error: { code: "model_error" } }, { status: 502 });
+    } else if (form.get("prompt").includes("repair preview")) {
+      assert.equal(form.getAll("image[]").length, 2, "A target bag crop and its wider reference");
     }
     const image = form.get("model").endsWith("flare") ? garment : flatArt;
     return Response.json({ data: [{ b64_json: image.toString("base64") }] });
@@ -55,7 +68,11 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     const next = styling.mode === "revise" ? { ...slots, shoes: "sample_shoes_01" } : slots;
     result = { status: "success", looks: [{ title: "Mustard After Dark", slots: next }] };
   } else if (user[0].text?.startsWith("Final outfit snapshot:")) result = brief;
-  else if (user[0].text?.startsWith("Allowed title")) result = { cards: [{ incomplete: rejectArtwork ? [top.name] : [], textOk: true, flatPage: true }] };
+  else if (user[0].text?.startsWith("Check the illustrated outfit")) {
+    result = { missingOrChanged: rejectArtwork ? [top.name] : [], extraGarments: false, titleOk: true };
+  } else if (checkBagCrop) {
+    result = { status: "accepted", imageType: "catalogue", items: [{ ...bag, box2d: [400, 150, 900, 850] }] };
+  }
   else result = { status: "accepted", imageType: "catalogue", reasonCode: null, items: [
     { ...top, box2d: [40, 120, 920, 900], displayRotationDegrees: 90 }, { ...bag, box2d: [0, 100, 900, -20] },
   ] };
@@ -97,6 +114,17 @@ try {
     assert.equal(analysed.items.length, 1);
     const [crop] = analysed.items;
     const tidy = await ok("/api/intake/enhance", crop);
+    // The top of this handle is visible in the source just outside the detector's box.
+    const strap = await sharp({ create: { width: 44, height: 4, channels: 3, background: "#0000ff" } }).png().toBuffer();
+    const source = await sharp({ create: { width: 100, height: 100, channels: 3, background: "#ffffff" } })
+      .composite([{ input: strap, top: 35, left: 28 }]).png().toBuffer();
+    const bagForm = new FormData();
+    bagForm.set("image", new Blob([source], { type: "image/png" }), "bag.png");
+    checkBagCrop = true;
+    const bagCrop = (await ok("/api/intake/analyse", bagForm)).items[0];
+    checkBagCrop = false;
+    const cropPixels = await sharp(Buffer.from(bagCrop.image.split(",")[1], "base64")).removeAlpha().raw().toBuffer();
+    assert(cropPixels.some((red, i) => i % 3 === 0 && red < 80 && cropPixels[i + 2] > 185), "Visible strap was cropped away");
     async function size(data) {
       const { width, height } = await sharp(Buffer.from(data.split(",")[1], "base64")).metadata();
       return [width, height];
@@ -108,27 +136,55 @@ try {
     const pieces = wardrobe.filter(item => Object.values(look.slots).includes(item.id)).map(item => ({ ...item, image: item.thumb }));
     const cardRequest = { look, items: pieces, palette: ["#E7AB33"] };
     const notes = await ok("/api/editorial/brief", cardRequest);
-    const drawing = await ok("/api/editorial/card", { ...cardRequest, brief: notes, count: 1 });
+    const drawing = await ok("/api/editorial/card", { ...cardRequest, count: 1 });
+    assert.equal(drawing.meta.source, "ai");
     assert.deepEqual(await size(drawing.image), [1080, 1500]);
-    const swatch = await sharp(Buffer.from(drawing.image.split(",")[1], "base64")).extract({ left: 96, top: 1418, width: 1, height: 1 }).raw().toBuffer();
+    const swatch = await sharp(Buffer.from(drawing.image.split(",")[1], "base64"))
+      .extract({ left: 96, top: 1418, width: 1, height: 1 })
+      .raw()
+      .toBuffer();
     assert(Math.abs(swatch[0] - 231) + Math.abs(swatch[1] - 171) + Math.abs(swatch[2] - 51) < 12);
     assert.equal(drawing.meta.passedChecks, 1);
     assert.equal(imageCalls, 2, "Only one cleanup and one editorial render were requested");
-    const guided = { ...cardRequest, brief: notes, count: 1 };
-    const invalidGuide = "data:image/jpeg;base64," + flatArt.toString("base64");
-    assert.equal((await call("/api/editorial/card", { ...guided, layoutGuide: invalidGuide })).status, 400);
-    assert.equal(imageCalls, 2);
-    const guide = await sharp({ create: { width: 1080, height: 1350, channels: 3, background: "#96341e" } }).jpeg().toBuffer();
+    const guide = await sharp({ create: { width: 1080, height: 1350, channels: 3, background: "#96341e" } })
+      .jpeg()
+      .toBuffer();
     rejectArtwork = true;
-    const fallback = await ok("/api/editorial/card", { ...guided, layoutGuide: "data:image/jpeg;base64," + guide.toString("base64") });
-    assert.equal(fallback.meta.passedChecks, 0);
-    assert.equal(fallback.meta.photoLayouts, 1);
-    assert.equal(imageCalls, 3, "An incomplete blazer must not trigger another paid render");
-    const guidePixel = await sharp(Buffer.from(fallback.image.split(",")[1], "base64")).extract({ left: 100, top: 100, width: 1, height: 1 }).raw().toBuffer();
-    assert(Math.abs(guidePixel[0]-150) + Math.abs(guidePixel[1]-52) + Math.abs(guidePixel[2]-30) < 12);
+    const legacy = {
+      ...cardRequest,
+      brief: { ...notes, creativeDirection: "legacy layout direction" },
+      layoutGuide: "data:image/jpeg;base64," + guide.toString("base64"),
+    };
+    const reviewed = await ok("/api/editorial/card", legacy);
+    assert.equal(reviewed.meta.passedChecks, 0);
+    assert.equal(reviewed.meta.source, "ai");
+    assert.equal(imageCalls, 3, "The garment check must never start another paid render");
+    const renderedPixel = await sharp(Buffer.from(reviewed.image.split(",")[1], "base64"))
+      .extract({ left: 100, top: 100, width: 1, height: 1 })
+      .raw()
+      .toBuffer();
+    assert(
+      renderedPixel[1] > 240,
+      "The response contains the model's artwork even when a legacy client sends a red guide",
+    );
+    assert.equal((await call("/api/editorial/card", { ...cardRequest, items: pieces.slice(1) })).status, 400);
+    assert.equal(imageCalls, 3);
+    imageOutage = true;
+    assert.equal((await call("/api/editorial/card", legacy)).status, 502);
+    imageOutage = false;
+    assert.equal((await call("/api/intake/enhance", { ...crop, mode: "repair_strap" })).status, 400);
+    const repair = await ok("/api/intake/enhance", {
+      image: bag.thumb,
+      sourceImage: bag.thumb,
+      category: "bags",
+      name: bag.name,
+      mode: "repair_strap",
+    });
+    assert.deepEqual(await size(repair.image), [768, 1024]);
+    assert.equal(repair.meta.promptVersion, "bag-strap-v1");
     const audio = new FormData();
     audio.set("audio", new Blob(["fixture"], { type: "audio/webm" }), "sample.webm");
     assert.equal((await ok("/api/voice", audio)).text, "Please change my shoes.");
-    console.log("Offline Worker tests passed for image intake, rotation, cleanup, footer, swatch, editorial check and dictation.");
+    console.log("Offline Worker tests passed for intake, bag crop and repair, reference-only illustration, error handling, palette and dictation.");
   }
 } finally { globalThis.fetch = nativeFetch; }

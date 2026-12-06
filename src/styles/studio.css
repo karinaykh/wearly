@@ -609,3 +609,10 @@
     box-shadow: 0 8px 24px rgba(48, 43, 38, 0.1);
   }
 }
+@font-face {
+  font-family: "Wearly Hand";
+  src: url("../assets/Caveat.woff") format("woff");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}

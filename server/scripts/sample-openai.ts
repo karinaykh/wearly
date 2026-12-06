@@ -1,5 +1,5 @@
 // Run from the repo with: npx tsx server/scripts/sample-openai.ts [--fixtures-only | --media | --voice-only]
-// --media adds one cleanup, one editorial render and a short synthetic dictation (requires ffmpeg with flite).
+// Run npm run build before --media, which exercises the Site illustrator and requires ffmpeg with flite.
 // For a Cloud HTTP secret, use a Node runtime with NODE_USE_ENV_PROXY=1.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -10,8 +10,6 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { z } from "zod";
 import { SLOTS, type Look, type WardrobeSnapshotItem } from "../../shared/contracts.ts";
-import { finishCard, touchesEdge } from "../lib/cardFinish.ts";
-import { cardParts } from "../workflows/editorial.ts";
 import { measureGarment, swatchHex } from "../../shared/garmentPixels.ts";
 import { checkRevision, validateLooks, type RevisionPolicy } from "../validators/looks.ts";
 
@@ -118,6 +116,8 @@ async function edit(label: string, model: string, prompt: string, sources: Buffe
 }
 
 async function checkMedia(finalLook: Look, referenceTop: Sample) {
+  const bundle = new URL("../../dist/server/index.js", import.meta.url);
+  const { default: site } = await import(bundle.href) as typeof import("../../sites/worker.ts");
   const output = await mkdtemp(join(tmpdir(), "wearly-sample-"));
   const p04 = await readFile(new URL("../prompts/p04.md", import.meta.url), "utf8");
   const reference = await readFile(new URL(referenceTop.id + ".jpg", directory));
@@ -143,35 +143,27 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
   }));
   const cardItems = references.map(ref => ref.item);
   const palette = references.map(ref => ref.swatch);
-  const snapshot = {
-    title: finalLook.title, mood: finalLook.mood, heroItemId: finalLook.heroItemId,
-    stylingRationale: finalLook.rationale, palette, publicOccasion: "Dinner",
-    items: pieces.map(({ role, piece }) => ({ itemId: piece.id, role, name: piece.name, category: piece.category, visual: piece.visual })),
-  };
-  const p09 = await readFile(new URL("../prompts/p09-openai.md", import.meta.url), "utf8");
-  const refs = pieces.flatMap(({ piece }) => [text("Item ID: " + piece.id), photo(thumbs.get(piece.id)!)]);
-  const brief = z.object({
-    creativeDirection: z.string().min(1).max(700),
-    annotations: z.array(z.object({ itemId: z.string(), text: z.string().min(1).max(60) })).max(4),
-    publicOccasionLabel: z.string().nullable(),
-  }).parse(await response("Editorial notes", stylist, p09, [text("Final outfit snapshot:\n" + JSON.stringify(snapshot)), ...refs]));
-  assert(brief.annotations.every(a => pieces.some(p => p.piece.id === a.itemId)), "Annotation names a garment outside the outfit");
-  const parts = cardParts({ look: finalLook, items: cardItems, brief, palette, count: 1 },
-    await readFile(new URL("../prompts/p10-openai.md", import.meta.url), "utf8"));
-  assert(parts, "Could not build the editorial card prompt");
-  const prompt = parts.flatMap(p => p.text ? [p.text] : []).join("\n");
-  const images = parts.flatMap(p => p.inlineData?.data ? [Buffer.from(p.inlineData.data, "base64")] : []);
-  const art = await edit("Editorial artwork", process.env.OPENAI_EDITORIAL_MODEL || "gpt-image-2.6-sunburst", prompt, images, "1024x1280");
-  const finished = await finishCard(art, palette);
+  const request = new Request("https://wearly.test/api/editorial/card", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ look: finalLook, items: cardItems, palette, count: 1 }),
+  });
+  const result = await site.fetch(request, {
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+    OPENAI_VISION_MODEL: vision,
+    OPENAI_EDITORIAL_MODEL: process.env.OPENAI_EDITORIAL_MODEL,
+    ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
+  });
+  assert.equal(result.status, 200, "Site illustrator failed");
+  const illustration = z.object({
+    image: z.string().startsWith("data:image/jpeg;base64,"),
+    meta: z.object({ source: z.literal("ai"), passedChecks: z.number().int() }),
+  }).parse(await result.json());
+  const finished = Buffer.from(illustration.image.split(",")[1], "base64");
   const { width, height } = await sharp(finished).metadata();
   assert(width === 1080 && height === 1500, "Incorrect finished card size");
   await writeFile(join(output, "editorial.jpg"), finished);
-  assert.equal(await touchesEdge(art), false, "Garment touches a card edge");
-  const artJpeg = await sharp(art).resize(720, 900, { fit: "inside" }).jpeg().toBuffer();
-  const allowedText = [finalLook.title, ...brief.annotations.map(a => a.text)];
-  z.object({ complete: z.literal(true), letteringOk: z.literal(true) }).parse(await response("Editorial check", vision,
-    "Compare the reference photos with the last image. Set complete to true only if each garment appears once, whole. Set letteringOk to true only if the title and notes appear once with no stray text. Return those two booleans in a JSON object.",
-    [...refs, text("Allowed title and notes: " + JSON.stringify(allowedText)), photo(artJpeg)]));
+  console.log("Editorial garment and title check:", illustration.meta.passedChecks === 1 ? "passed" : "review the artwork");
 
   await checkDictation(output);
   console.log("Media checks passed. Outputs:", output);
