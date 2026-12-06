@@ -1,4 +1,5 @@
 {
+ "version": 2,
  "items": [
   {
    "id": "sample_top_01",
@@ -422,7 +423,9 @@
     "layeringRole": "standalone"
    },
    "image": "/sample-wardrobe/sample_shoes_02.jpg",
-   "thumb": "/sample-wardrobe/sample_shoes_02_t.jpg"
+   "thumb": "/sample-wardrobe/sample_shoes_02_t.jpg",
+   "original": "/sample-wardrobe/sample_shoes_02_o.jpg",
+   "revision": 1
   },
   {
    "id": "sample_bag_01",

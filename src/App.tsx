@@ -73,9 +73,10 @@ export default function App() {
 
   const useSample = async () => {
     try {
-      const n = await loadSampleCloset();
+      const { added, updated } = await loadSampleCloset();
       finish("closet");
-      if (n > 0) setToast({ text: `${n} sample pieces added`, ok: true });
+      if (added > 0) setToast({ text: `${added} sample ${added === 1 ? "piece" : "pieces"} added`, ok: true });
+      else if (updated > 0) setToast({ text: "Sample closet updated", ok: true });
     } catch {
       setToast({ text: "The sample closet couldn't load", ok: false });
     }
@@ -209,7 +210,7 @@ export default function App() {
                   void useSample();
                 }}
               >
-                {hasSample ? "Add new sample pieces" : "Add the sample closet"}
+                {hasSample ? "Update the sample closet" : "Add the sample closet"}
               </button>
             )}
             <button

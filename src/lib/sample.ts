@@ -13,20 +13,34 @@ interface SampleEntry {
   thumb: string;
   /** The crop from the photo the piece came from, when it is published with the sample. */
   original?: string;
+  /** Raised when a published photo is replaced, so closets holding the old one can take the new one. */
+  revision?: number;
 }
 
-const SEEN = "wearly.sampleSeen";
+type Manifest = { version?: number; items: SampleEntry[] };
+const SEEN = "wearly.sampleVersion";
 
-/** How many sample pieces exist that this browser has not been offered yet. */
+/** A sample piece this closet lacks, or holds with an older photo than the published one. */
+function pending(all: SampleEntry[], have: Map<string, ClosetItem>) {
+  const added = all.filter((s) => !have.has(s.id));
+  const updated = all.filter((s) => have.has(s.id) && (s.revision ?? 0) > (have.get(s.id)!.photoRevision ?? 0));
+  return { added, updated };
+}
+
+async function sampleRows() {
+  const rows = await db.items.where("origin").equals("sample").toArray();
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+/** How many sample pieces are new or changed since this browser last took the sample. */
 export async function newSamplePieces(): Promise<number> {
   try {
     const res = await fetch("/sample-wardrobe/manifest.json");
     if (!res.ok) return 0;
-    const { items } = (await res.json()) as { items: SampleEntry[] };
-    const seen = Number(localStorage.getItem(SEEN) ?? 0);
-    if (seen >= items.length) return 0;
-    const have = new Set(await db.items.where("origin").equals("sample").primaryKeys());
-    return items.filter((s) => !have.has(s.id)).length;
+    const { version = 1, items } = (await res.json()) as Manifest;
+    if (Number(localStorage.getItem(SEEN) ?? 0) >= version) return 0;
+    const { added, updated } = pending(items, await sampleRows());
+    return added.length + updated.length;
   } catch {
     return 0;
   }
@@ -34,18 +48,23 @@ export async function newSamplePieces(): Promise<number> {
 
 /**
  * Copy the labelled sample closet into this browser. Each visitor gets their own copy.
- * Pieces already in the closet are left alone, so a closet with an older sample only gains the new ones.
- * Returns how many pieces were added, or throws if it can't be loaded.
+ * A closet that already holds an older sample gains the new pieces and the corrected photos; nothing else changes.
+ * Returns how many pieces were added and how many photos were replaced, or throws if it can't be loaded.
  */
-export async function loadSampleCloset(): Promise<number> {
+export async function loadSampleCloset(): Promise<{ added: number; updated: number }> {
   const res = await fetch("/sample-wardrobe/manifest.json");
   if (!res.ok) throw new Error("sample closet unavailable");
-  const { items: all } = (await res.json()) as { items: SampleEntry[] };
-  const have = new Set(await db.items.where("origin").equals("sample").primaryKeys());
-  const items = all.filter((s) => !have.has(s.id));
+  const { version = 1, items: all } = (await res.json()) as Manifest;
+  const { added, updated } = pending(all, await sampleRows());
+  const photos = async (s: SampleEntry) => ({
+    image: await (await fetch(s.image)).blob(),
+    thumb: await (await fetch(s.thumb)).blob(),
+    original: s.original ? await (await fetch(s.original)).blob() : undefined,
+    photoRevision: s.revision,
+  });
   const now = Date.now();
   const rows: ClosetItem[] = await Promise.all(
-    items.map(async (s, i) => ({
+    added.map(async (s, i) => ({
       id: s.id,
       name: s.name,
       category: s.category,
@@ -53,9 +72,7 @@ export async function loadSampleCloset(): Promise<number> {
       visual: s.visual,
       styling: s.styling,
       climate: s.climate,
-      image: await (await fetch(s.image)).blob(),
-      thumb: await (await fetch(s.thumb)).blob(),
-      original: s.original ? await (await fetch(s.original)).blob() : undefined,
+      ...(await photos(s)),
       origin: "sample" as const,
       representation: "enhanced" as const,
       partial: false,
@@ -63,6 +80,7 @@ export async function loadSampleCloset(): Promise<number> {
     })),
   );
   await db.items.bulkPut(rows);
-  localStorage.setItem(SEEN, String(all.length));
-  return rows.length;
+  for (const s of updated) await db.items.update(s.id, await photos(s));
+  localStorage.setItem(SEEN, String(version));
+  return { added: rows.length, updated: updated.length };
 }
