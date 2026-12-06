@@ -615,14 +615,6 @@
   flex: 1;
   min-width: 0;
 }
-.look-go {
-  display: inline-grid;
-  color: var(--ink);
-  transition: transform var(--t-micro) ease;
-}
-.look:hover .look-go {
-  transform: translateX(4px);
-}
 .looks {
   gap: var(--s5);
 }

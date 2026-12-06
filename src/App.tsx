@@ -112,7 +112,8 @@ export default function App() {
         </header>
         <main className="shell-main">
           {tab === "closet" && <Closet onAdd={() => pick()} onOpen={setGarment} onSample={useSample} />}
-          {tab === "studio" && (
+          {/* Studio is always there, only hidden, so its looks and choices survive a visit to another tab. */}
+          <div style={{ display: tab === "studio" ? "contents" : "none" }}>
             <Studio
               keptIds={keptIds}
               onKeep={setKeptIds}
@@ -121,7 +122,7 @@ export default function App() {
               onOpenLook={(look, locked) => setEditing({ look, locked })}
               onAdd={() => pick()}
             />
-          )}
+          </div>
           {tab === "lookbook" && (
             <Lookbook onOpen={(look) => setEditing({ look, locked: [], savedId: look.id })} onCreate={() => setTab("studio")} />
           )}

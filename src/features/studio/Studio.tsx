@@ -55,8 +55,8 @@ export function Studio({
 }) {
   const items = useLive(() => db.items.toArray(), []);
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items]);
-  // Arriving from "Style this piece" skips the brief and goes straight to looks built around that piece.
-  const [stage, setStage] = useState<Stage>(startNow ? { kind: "loading" } : { kind: "brief" });
+  // Studio stays in place behind the other tabs, so the looks and the brief are still here on return.
+  const [stage, setStage] = useState<Stage>({ kind: "brief" });
   const [occasion, setOccasion] = useState<string | null>(null);
   const [mood, setMood] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -79,11 +79,19 @@ export function Studio({
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     if (!startNow) return;
+    setWaited(false);
     const t = setTimeout(() => setWaited(true), 2500);
     return () => clearTimeout(t);
   }, [startNow]);
+  // "Style this piece" skips the brief: the wait shows at once, and styling begins when the closet is read.
   useEffect(() => {
-    if (!startNow || begun.current || !items || (weather === "loading" && !waited)) return;
+    if (!startNow) {
+      begun.current = false;
+      return;
+    }
+    if (begun.current) return;
+    setStage({ kind: "loading" });
+    if (!items || (weather === "loading" && !waited)) return;
     begun.current = true;
     onStarted();
     const has = (c: string) => items.some((i) => i.category === c);
@@ -240,9 +248,6 @@ export function Studio({
                 <span className="look-foot">
                   <span className="look-title">{look.title}</span>
                   <Swatches slots={look.slots} byId={byId} />
-                  <span className="look-go">
-                    <Icon name="arrow" size={28} />
-                  </span>
                 </span>
                 <span className="meta look-why">{look.rationale}</span>
               </button>
