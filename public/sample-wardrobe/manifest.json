@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "retired": {
   "sample_bag_03": "sample_bag_01"
  },
@@ -772,7 +772,8 @@
    },
    "image": "/sample-wardrobe/sample_top_08.jpg",
    "thumb": "/sample-wardrobe/sample_top_08_t.jpg",
-   "original": "/sample-wardrobe/sample_top_08_o.jpg"
+   "original": "/sample-wardrobe/sample_top_08_o.jpg",
+   "revision": 1
   },
   {
    "id": "sample_bottom_03",

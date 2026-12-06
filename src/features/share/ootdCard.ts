@@ -15,48 +15,84 @@ const TAPES = ["#E9B9C5", "#D2DEA9", "#D6DFF1"];
 type Place = { x: number; y: number; w: number; h: number; tilt: number; tape: number; tall?: boolean };
 
 /**
- * Where the prints go for one to five pieces. The slot marked tall takes the trousers or the dress;
- * the rest are filled in order: layer, top, then shoes and bag. Later prints overlap earlier ones.
+ * Five pieces have one composed page: four prints around a taller one in the middle. The slot marked tall
+ * takes the trousers or the dress; the rest are filled in order: layer, top, then shoes and bag.
  */
-const PAGES: Record<number, Place[]> = {
-  1: [{ x: 240, y: 250, w: 600, h: 850, tilt: -2, tape: -5, tall: true }],
-  2: [
-    { x: 90, y: 260, w: 480, h: 540, tilt: -3, tape: -6 },
-    { x: 500, y: 470, w: 480, h: 650, tilt: 2.5, tape: 5, tall: true },
-  ],
-  3: [
-    { x: 70, y: 250, w: 460, h: 500, tilt: -3, tape: -6 },
-    { x: 540, y: 300, w: 440, h: 640, tilt: 2.5, tape: 5, tall: true },
-    { x: 110, y: 730, w: 400, h: 390, tilt: 3, tape: 7 },
-  ],
-  4: [
-    { x: 80, y: 250, w: 440, h: 470, tilt: -3, tape: -6 },
-    { x: 560, y: 236, w: 400, h: 600, tilt: 2.5, tape: 5, tall: true },
-    { x: 110, y: 740, w: 400, h: 370, tilt: 3, tape: 7 },
-    { x: 660, y: 800, w: 300, h: 330, tilt: -2.5, tape: -5 },
-  ],
-  5: [
-    { x: 70, y: 262, w: 420, h: 470, tilt: -3, tape: -6 },
-    { x: 560, y: 238, w: 380, h: 420, tilt: 2.5, tape: 5 },
-    { x: 400, y: 560, w: 330, h: 520, tilt: 1.5, tape: -3, tall: true },
-    { x: 92, y: 780, w: 320, h: 330, tilt: 3, tape: 7 },
-    { x: 730, y: 700, w: 280, h: 400, tilt: -2.5, tape: -5 },
-  ],
-};
+const FIVE: Place[] = [
+  { x: 70, y: 262, w: 420, h: 470, tilt: -3, tape: -6 },
+  { x: 560, y: 238, w: 380, h: 420, tilt: 2.5, tape: 5 },
+  { x: 400, y: 560, w: 330, h: 520, tilt: 1.5, tape: -3, tall: true },
+  { x: 92, y: 780, w: 320, h: 330, tilt: 3, tape: 7 },
+  { x: 730, y: 700, w: 280, h: 400, tilt: -2.5, tape: -5 },
+];
 
 const ORDER: Slot[] = ["layer", "top", "bottom", "onePiece", "shoes", "bag"];
 const TALL: Slot[] = ["onePiece", "bottom"];
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
-function arrange(present: Slot[]): Map<Slot, Place> {
-  const places = PAGES[Math.min(present.length, 5)] ?? [];
-  const placed = new Map<Slot, Place>();
-  const tallSlot = present.find((s) => TALL.includes(s));
-  const tallPlace = places.find((p) => p.tall);
-  if (tallSlot && tallPlace) placed.set(tallSlot, tallPlace);
-  const free = places.filter((p) => !(tallSlot && p === tallPlace));
-  present.filter((s) => s !== tallSlot).forEach((s, i) => free[i] && placed.set(s, free[i]));
-  return placed;
+type Piece = { slot: Slot; cut: Cutout };
+
+function five(pieces: Piece[]): Place[] {
+  const tall = pieces.find((p) => TALL.includes(p.slot));
+  const tallPlace = FIVE.find((p) => p.tall)!;
+  const free = FIVE.filter((p) => p !== tallPlace);
+  let n = 0;
+  return pieces.map((piece) => {
+    const place = piece === tall ? tallPlace : free[n++];
+    // A short, wide piece gets a shorter print, so shorts or shoes do not float in a tall frame.
+    const needed = ((place.w - 32) * piece.cut.height) / piece.cut.width + 36;
+    return { ...place, h: Math.max(place.h * 0.62, Math.min(place.h, needed)) };
+  });
+}
+
+/**
+ * One to four pieces are packed into two columns. Each print is as tall as its own piece needs, the pieces
+ * are shared between the columns so the two are as even as they can be, and the shorter column is centred
+ * against the longer one. So a skirt or a pair of shorts never leaves a hole where trousers would have been.
+ */
+function pack(pieces: Piece[]): Place[] {
+  const TOP = 250;
+  const ROOM = 880;
+  const OVERLAP = 26;
+  const TILTS = [-3, 2.5, 3, -2.5];
+  const TAPE = [-6, 5, 7, -5];
+  if (pieces.length === 1) {
+    const { cut } = pieces[0];
+    const aspect = Math.min(1.45, Math.max(0.72, cut.height / cut.width));
+    const w = Math.min(640, (ROOM - 36) / aspect + 32);
+    const h = (w - 32) * aspect + 36;
+    return [{ x: (W - w) / 2, y: TOP + (ROOM - h) / 2, w, h, tilt: -2, tape: -5 }];
+  }
+  const width = pieces.length === 2 ? 470 : 440;
+  const heights = pieces.map(({ cut }) => (width - 32) * Math.min(1.45, Math.max(0.72, cut.height / cut.width)) + 36);
+  const column = (side: number[]) => side.reduce((sum, i) => sum + heights[i], 0) - OVERLAP * Math.max(0, side.length - 1);
+  // Try every way of sharing the pieces between the columns (the first piece stays on the left).
+  let best: { left: number[]; right: number[]; tallest: number } | null = null;
+  for (let mask = 0; mask < 1 << (pieces.length - 1); mask++) {
+    const left = [0];
+    const right: number[] = [];
+    for (let i = 1; i < pieces.length; i++) (mask & (1 << (i - 1)) ? left : right).push(i);
+    if (!right.length) continue;
+    const tallest = Math.max(column(left), column(right));
+    if (!best || tallest < best.tallest) best = { left, right, tallest };
+  }
+  const { left, right, tallest } = best!;
+  const k = Math.min(1, ROOM / tallest);
+  const w = width * k;
+  const places: Place[] = new Array(pieces.length);
+  const lay = (side: number[], centre: number, nudge: number) => {
+    // two single prints sit a little apart in height, like photos set down one after the other
+    const stagger = pieces.length === 2 ? nudge * 50 : 0;
+    let y = TOP + (ROOM - column(side) * k) / 2 + stagger;
+    side.forEach((i, row) => {
+      const h = heights[i] * k;
+      places[i] = { x: centre - w / 2 + (row % 2 ? 14 : -14) * nudge, y, w, h, tilt: TILTS[i % 4], tape: TAPE[i % 4] };
+      y += h - OVERLAP * k;
+    });
+  };
+  lay(left, 70 + 235, 1);
+  lay(right, W - 70 - 235, -1);
+  return places;
 }
 
 function drawPrint(c: CanvasRenderingContext2D, cut: Cutout, p: Place, tape: string) {
@@ -149,20 +185,15 @@ export async function renderOotd(look: Look): Promise<Blob> {
   c.restore();
 
   // The pieces, as prints taped to the page
-  const placed = arrange(present.filter((s) => byId.has(look.slots[s]!)));
-  const swatches: string[] = [];
-  let n = 0;
-  for (const s of ORDER) {
-    const place = placed.get(s);
-    const item = byId.get(look.slots[s] ?? "");
-    if (!place || !item) continue;
-    const cut = await getCutout(item);
-    swatches.push(cut.colour);
-    // A short, wide piece gets a shorter print, so shorts or shoes do not float in a tall frame.
-    const needed = ((place.w - 32) * 0.9 * cut.height) / cut.width / 0.9 + 36;
-    const h = Math.max(place.h * 0.62, Math.min(place.h, needed));
-    drawPrint(c, cut, { ...place, h }, TAPES[n++ % TAPES.length]);
+  const pieces: Piece[] = [];
+  for (const slot of ORDER) {
+    const item = byId.get(look.slots[slot] ?? "");
+    if (item) pieces.push({ slot, cut: await getCutout(item) });
   }
+  const shown = pieces.slice(0, 5);
+  const places = shown.length === 5 ? five(shown) : pack(shown);
+  const swatches = shown.map((p) => p.cut.colour);
+  shown.forEach((piece, n) => drawPrint(c, piece.cut, places[n], TAPES[n % TAPES.length]));
 
   // Footer: the stylist's mood for the look, the outfit's colours, the signature
   if (look.mood) {
