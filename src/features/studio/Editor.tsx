@@ -276,7 +276,7 @@ export function Editor({
               ) : (
                 <span />
               )}
-              <Act onClick={openAsk} mark="hanger">
+              <Act onClick={openAsk} twinkle>
                 Restyle
               </Act>
             </>

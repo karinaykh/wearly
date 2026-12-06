@@ -36,6 +36,23 @@ button {
   background: var(--mk) no-repeat 0 88% / 100% 9px;
   animation: mk-draw 520ms var(--ease-out) 160ms both;
 }
+/* The twinkles sit on the top corner of the last letter, as if the word had just been touched up. */
+.act-twinkle {
+  padding-right: 12px;
+}
+.act-twinkle > span {
+  position: relative;
+}
+.act .twinkle {
+  position: absolute;
+  right: 2px;
+  top: 1px;
+  overflow: visible;
+  fill: var(--brand-blush);
+}
+.act .twinkle path {
+  vector-effect: non-scaling-stroke;
+}
 .act > svg {
   flex: none;
   transition: transform var(--t-micro) ease;

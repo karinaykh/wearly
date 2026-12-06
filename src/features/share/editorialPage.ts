@@ -24,6 +24,18 @@ async function draw(look: Look, items: ClosetItem[], signal?: AbortSignal) {
   return dataUrlToBlob(await editorialCard(refs, signal));
 }
 
+/** The Editorial already made for this look, if there is one. Never starts a generation. */
+export async function savedEditorial(look: Look): Promise<Blob | null> {
+  const ids = SLOTS.map(slot => look.slots[slot]).filter((id): id is string => !!id);
+  const rows = await db.items.bulkGet(ids);
+  const items = rows.filter((row): row is ClosetItem => !!row);
+  if (items.length !== ids.length) return null;
+  if (import.meta.env.MODE !== "sites") {
+    return demoPages.get(SLOTS.map(slot => look.slots[slot] ?? "").join("|") + look.title) ?? null;
+  }
+  return (await db.magazinePages.get(magazineKey(look, items)))?.image ?? null;
+}
+
 export async function editorialPage(look: Look, redraw: boolean, signal: AbortSignal, onDrawing: () => void) {
   const ids = SLOTS.map(slot => look.slots[slot]).filter((id): id is string => !!id);
   const rows = await db.items.bulkGet(ids);

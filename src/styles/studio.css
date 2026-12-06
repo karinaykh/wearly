@@ -251,10 +251,13 @@
 .card-kinds {
   flex: 0 1 auto;
   justify-content: center;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
 }
-.card-foot {
-  justify-content: center;
-  gap: var(--s6);
+/* keeps the version chips centred against the back button */
+.bar-balance {
+  width: 44px;
 }
 
 .card-note {

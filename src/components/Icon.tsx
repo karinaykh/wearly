@@ -88,6 +88,7 @@ export function Act({
   disabled,
   arrow = true,
   mark,
+  twinkle,
 }: {
   children: string;
   onClick?: () => void;
@@ -95,12 +96,27 @@ export function Act({
   arrow?: boolean;
   /** A leading icon in place of the arrow, for an action that opens a conversation rather than moving on. */
   mark?: IconName;
+  /** Wearly's touch: two pen-drawn twinkles tucked against the last letter, in place of the arrow. */
+  twinkle?: boolean;
 }) {
   return (
-    <button type="button" className="act" onClick={onClick} disabled={disabled}>
+    <button type="button" className={`act${twinkle ? " act-twinkle" : ""}`} onClick={onClick} disabled={disabled}>
       {mark && <Icon name={mark} size={24} />}
-      <span>{children}</span>
-      {arrow && !mark && !disabled && <Icon name="arrow" size={32} />}
+      <span>
+        {children}
+        {twinkle && (
+          <svg className="twinkle" width="1" height="1" aria-hidden="true">
+            <g transform="scale(0.8)">
+              <path d="M0.2 -9 C1 -3.6 2.6 -1.4 7 0.2 C2.8 1.2 1.2 3.4 -0.1 9.5 C-1 3.6 -2.6 1.6 -6.5 0 C-2.4 -1.2 -1 -3.4 0.2 -9 Z" />
+              <path
+                transform="translate(8 8.5) rotate(8)"
+                d="M0 -4.2 C0.5 -1.6 1.3 -0.6 3.4 0.1 C1.3 0.6 0.5 1.6 0 4.4 C-0.5 1.6 -1.2 0.7 -3.2 0 C-1.2 -0.6 -0.5 -1.6 0 -4.2 Z"
+              />
+            </g>
+          </svg>
+        )}
+      </span>
+      {arrow && !mark && !twinkle && !disabled && <Icon name="arrow" size={32} />}
     </button>
   );
 }
