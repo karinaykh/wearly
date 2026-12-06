@@ -81,8 +81,19 @@
   transition: fill var(--t-micro) ease;
 }
 .tab-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
   padding: 0 5px;
   font: 400 12px/16px var(--font-ui);
+}
+/* An unseen copy of the name at its selected weight, so a tab keeps one width whether or not it is current. */
+.tab-label::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 500;
 }
 /* The current place: its icon fills with blush and its name sits on the marker stroke, like a main action. */
 .tab-active {

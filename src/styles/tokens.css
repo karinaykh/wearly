@@ -61,6 +61,10 @@ body,
 #root {
   height: 100%;
 }
+/* Keep room for the page scrollbar even on short pages, so nothing centred shifts between a long page and a short one. */
+html {
+  scrollbar-gutter: stable;
+}
 
 body {
   margin: 0;

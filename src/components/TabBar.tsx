@@ -7,18 +7,15 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /**
- * The three places, drawn in the same pen as the rail and the twinkles. Each has a closed shape
- * (`tab-fill`) that fills with blush when its tab is the current one.
+ * The three places. Each icon has a closed shape (`tab-fill`) that fills with blush when its tab is the
+ * current one. The hanger is the app's original compact one; the twinkle and book are pen-drawn.
  */
 function TabIcon({ id }: { id: Tab }) {
   if (id === "closet") {
     return (
-      <svg width="27" height="18" viewBox="6 4 108 64" aria-hidden="true">
-        <path
-          className="tab-fill"
-          d="M60 27 C48 36 30 46 13 55.5 C8.5 58 10 64.5 15.5 64.5 H104.5 C110 64.5 111.5 58 107 55.5 C90 46 72 36 60 27 Z"
-        />
-        <path d="M54.5 15.5 C54.5 10.5 57.5 8 60.5 8 C64.2 8 66.5 11 65.8 14.3 C65.2 17.5 60 18.6 60 23 V27" />
+      <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+        <path className="tab-fill" d="M12 8.5l8.2 6.1c.9.7.4 2.1-.7 2.1H4.5c-1.1 0-1.6-1.4-.7-2.1L12 8.5Z" />
+        <path d="M12 8.5V7.2a2 2 0 1 0-2-2" />
       </svg>
     );
   }
@@ -56,7 +53,9 @@ export function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) =
             <span className="tab-pill">
               <TabIcon id={t.id} />
             </span>
-            <span className="tab-label">{t.label}</span>
+            <span className="tab-label" data-label={t.label}>
+              {t.label}
+            </span>
           </button>
         );
       })}
