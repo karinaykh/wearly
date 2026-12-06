@@ -56,10 +56,27 @@
   min-width: 0;
   font: 400 15px/20px var(--font-ui);
 }
+/* The brief's one action stays in view above the tab bar while the brief scrolls behind it. */
 .brief-foot {
+  position: sticky;
+  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  z-index: 5;
   display: flex;
   justify-content: flex-end;
-  padding-top: var(--s4);
+  margin: 0 calc(var(--inset) * -1);
+  padding: var(--s8) var(--inset) var(--s2);
+  /* what scrolls underneath fades out over the top of the foot instead of being cut through */
+  background: linear-gradient(to bottom, rgba(250, 249, 246, 0), var(--canvas) 30px);
+  pointer-events: none;
+}
+.brief-foot > * {
+  pointer-events: auto;
+}
+@media (min-width: 900px) {
+  .brief-foot {
+    bottom: 0;
+    padding-bottom: var(--s4);
+  }
 }
 .waiting-page {
   justify-items: center;
