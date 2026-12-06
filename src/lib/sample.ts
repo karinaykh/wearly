@@ -59,12 +59,12 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
   if (!res.ok) throw new Error("sample closet unavailable");
   const { version = 1, retired = {}, items: all } = (await res.json()) as Manifest;
   const { added, updated, withdrawn } = pending(all, await sampleRows(), retired);
-  const photos = async (s: SampleEntry) => ({
-    image: await (await fetch(s.image)).blob(),
-    thumb: await (await fetch(s.thumb)).blob(),
-    original: s.original ? await (await fetch(s.original)).blob() : undefined,
-    photoRevision: s.revision,
-  });
+  // A piece's three pictures are fetched together, and so are the pieces: one at a time was ten times slower.
+  const blob = async (url: string) => (await fetch(url)).blob();
+  const photos = async (s: SampleEntry) => {
+    const [image, thumb, original] = await Promise.all([blob(s.image), blob(s.thumb), s.original ? blob(s.original) : undefined]);
+    return { image, thumb, original, photoRevision: s.revision };
+  };
   const now = Date.now();
   const rows: ClosetItem[] = await Promise.all(
     added.map(async (s, i) => ({
@@ -83,7 +83,10 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
     })),
   );
   await db.items.bulkPut(rows);
-  for (const s of updated) await db.items.update(s.id, await photos(s));
+  const fresh = await Promise.all(updated.map(async (s) => [s.id, await photos(s)] as const));
+  await db.transaction("rw", db.items, async () => {
+    for (const [id, change] of fresh) await db.items.update(id, change);
+  });
   if (withdrawn.length) {
     await db.transaction("rw", db.items, db.looks, async () => {
       await db.items.bulkDelete(withdrawn);

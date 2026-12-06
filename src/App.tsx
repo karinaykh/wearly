@@ -43,7 +43,7 @@ export default function App() {
   const [sharing, setSharing] = useState<Look | null>(null);
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; ok: boolean; busy?: boolean } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const hint = useRef<string | undefined>(undefined);
   const hasSample = (useLive(() => db.items.where("origin").equals("sample").count(), []) ?? 0) > 0;
@@ -54,7 +54,8 @@ export default function App() {
   }, [menu]);
 
   useEffect(() => {
-    if (!toast) return;
+    // a toast that says something is still happening stays until it is replaced
+    if (!toast || toast.busy) return;
     const t = setTimeout(() => setToast(null), 2800);
     return () => clearTimeout(t);
   }, [toast]);
@@ -74,9 +75,11 @@ export default function App() {
   };
 
   const useSample = async () => {
+    setToast({ text: hasSample ? "Updating the sample closet…" : "Adding the sample closet…", ok: true, busy: true });
     try {
       const { added, updated } = await loadSampleCloset();
       finish("closet");
+      setToast(null);
       if (added > 0) setToast({ text: `${added} sample ${added === 1 ? "piece" : "pieces"} added`, ok: true });
       else if (updated > 0) setToast({ text: "Sample closet updated", ok: true });
     } catch {
@@ -233,7 +236,13 @@ export default function App() {
 
       {toast && (
         <div className="toast" role="status" style={toast.ok ? undefined : { color: "var(--error-text)" }}>
-          {toast.ok && <Icon name="check" size={18} />}
+          {toast.busy ? (
+            <span className="tidy-hanger">
+              <Icon name="hanger" size={16} />
+            </span>
+          ) : (
+            toast.ok && <Icon name="check" size={18} />
+          )}
           {toast.text}
         </div>
       )}
