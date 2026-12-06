@@ -1,3 +1,5 @@
+import { detailHeight, detailWidth, drawFabricDetail, fabricDetail, type FabricDetail } from "./fabricDetail";
+import type { CardNote } from "./closetNotes";
 import type { Slot } from "../../../shared/contracts.ts";
 import { ART_H, CARD_W } from "../../../server/lib/cardLayout.ts";
 
@@ -11,11 +13,6 @@ export interface GarmentPhoto {
   slot: Slot;
   cut: HTMLCanvasElement;
   swatch?: string;
-  pattern?: string;
-}
-export interface CardNote {
-  itemId: string;
-  text: string;
 }
 
 const pencil = "#413a34";
@@ -48,40 +45,41 @@ function wrap(ctx: Context, text: string, width: number) {
   return lines;
 }
 
-function heading(ctx: Context, text: string) {
+function heading(ctx: Context, text: string, swatch?: string) {
   ctx.save();
-  let size = 96;
+  let size = 103;
   let lines: string[];
   do {
-    ctx.font = `500 ${size}px "Wearly Hand", cursive`;
+    ctx.font = `410 ${size}px "Wearly Hand", cursive`;
     lines = wrap(ctx, text, 834);
-    if (lines.length <= 2 && lines.every((line) => ctx.measureText(line).width <= 834)) break;
+    if (
+      lines.length <= 2 &&
+      (lines.length === 1 || size <= 82) &&
+      lines.every((line) => ctx.measureText(line).width <= 834)
+    )
+      break;
     size -= 3;
   } while (size >= 36);
-  ctx.translate(CARD_W * 0.47, lines.length === 1 ? 155 : 183);
+  ctx.translate(CARD_W * 0.485, lines.length === 1 ? 158 : 174);
   ctx.rotate(radians(-2));
   ctx.textAlign = "center";
   ctx.fillStyle = pencil;
   lines.forEach((line, i) => ctx.fillText(line, 0, (i + 1 - lines.length) * size * 0.85, 834));
 
-  // Two passes of a chisel marker leave a tapered end and a little dry paper between the strokes.
-  const width = Math.min(834, ctx.measureText(lines.at(-1) ?? "").width);
-  const right = width / 2 + 6,
-    left = right - Math.min(276, width * 0.58);
-  ctx.fillStyle = "rgba(220,150,137,.55)";
+  // A translucent swipe under the final word ties the heading to the feature colour.
+  const last = lines.at(-1) ?? "";
+  const word = last.split(/\s+/u).at(-1) ?? "";
+  const right = Math.min(834, ctx.measureText(last).width) / 2 + 5;
+  const left = right - Math.min(300, ctx.measureText(word).width + 10);
+  ctx.fillStyle = swatch && /^#[\da-f]{6}$/i.test(swatch) ? swatch : "#bd8779";
+  ctx.globalAlpha = 0.31;
   ctx.beginPath();
-  ctx.moveTo(left, 16);
-  ctx.bezierCurveTo(left + 33, 5, right - 64, 3, right, 11);
-  ctx.lineTo(right - 5, 18);
-  ctx.bezierCurveTo(right - 57, 11, left + 62, 14, left - 3, 24);
+  ctx.moveTo(left, 20);
+  ctx.bezierCurveTo(left + 28, 12, right - 58, 6, right, 11);
+  ctx.lineTo(right - 4, 20);
+  ctx.bezierCurveTo(right - 52, 15, left + 46, 20, left + 3, 27);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "rgba(180,113,103,.46)";
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.moveTo(left + 19, 27);
-  ctx.quadraticCurveTo((left + right) / 2, 14, right - 24, 20);
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -92,21 +90,28 @@ function arrangement(photos: GarmentPhoto[]): Record<Slot, Placement> {
     bag = has("bag"),
     shoes = has("shoes");
   const few = photos.length <= 2;
+  const bottom = photos.find((p) => p.slot === "bottom")?.cut;
+  const longBottom = bottom && bottom.height > bottom.width * 1.22;
   return {
-    bag: dress && !jacket ? [732, 260, 220, 322, 7] : [99, 212, 241, 325, -9],
-    layer: dress ? [79, 544, 378, 560, -7] : [82, 520, 409, 583, -7],
+    bag: dress && !jacket ? [732, 260, 220, 322, 7] : [105, 220, 223, 302, -7],
+    layer: dress ? [79, 544, 378, 560, -7] : [90, 521, 390, 571, -6],
     top: jacket
-      ? [308, bag ? 332 : 268, 458, 530, 3]
+      ? [299, bag ? 339 : 274, 453, 506, -2]
       : [bag ? 243 : 153, bag ? 320 : 261, few ? 521 : 470, 577, -4],
-    bottom: jacket ? [638, 635, 363, shoes ? 519 : 600, 6] : [571, 546, few ? 421 : 395, shoes ? 592 : 678, 6],
+    bottom: jacket
+      ? longBottom
+        ? [636, 641, 328, shoes ? 465 : 560, 5]
+        : [625, 680, 365, 382, 3]
+      : [571, 546, few ? 421 : 395, shoes ? 592 : 678, 6],
     onePiece: [jacket ? 331 : few ? 255 : 211, bag && jacket ? 312 : 253, few ? 563 : 481, shoes ? 800 : 872, 3],
-    shoes: dress ? [545, 995, 345, 249, -8] : [437, 1014, 367, 250, -9],
+    shoes: dress ? [545, 995, 345, 249, -8] : [493, 1004, 342, 230, -8],
   };
 }
 
 interface Positioned extends GarmentPhoto {
   box: Box;
   outline: Point[];
+  onPage: DOMMatrix;
 }
 
 /** Paint the photos and a tiny ID map in the same order. Arrows can then find an exposed edge of their own piece. */
@@ -146,7 +151,13 @@ function arrangePhotos(ctx: Context, photos: GarmentPhoto[], hero: string | null
       target.drawImage(source, -w / 2, -h / 2, w, h);
       target.restore();
     }
-    placed.set(photo.slot, { ...photo, box: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh }, outline: [] });
+    const onPage = new DOMMatrix().translate(cx, cy).rotate(angle).scale(w, h).translate(-0.5, -0.5);
+    placed.set(photo.slot, {
+      ...photo,
+      box: { x: cx - bw / 2, y: cy - bh / 2, w: bw, h: bh },
+      outline: [],
+      onPage,
+    });
   }
   const pixels = pick.getImageData(0, 0, map.width, map.height).data;
   for (let y = 1; y < map.height - 1; y++)
@@ -195,7 +206,7 @@ function inkOn(page: HTMLCanvasElement) {
 type Ink = ReturnType<typeof inkOn>;
 const notePositions: Record<Slot, Anchor[]> = {
   top: [
-    [1, 0.23],
+    [1, 0.28],
     [0.78, 0],
     [1, 0.5],
     [0, 0.25],
@@ -207,7 +218,7 @@ const notePositions: Record<Slot, Anchor[]> = {
     [0, 0.38],
   ],
   bag: [
-    [1, 0.28],
+    [1, 0.23],
     [0.8, 0],
     [1, 0.68],
     [0, 0.55],
@@ -244,38 +255,58 @@ function nearbyBox(piece: Box, anchor: Anchor, w: number, h: number, gap: number
   };
 }
 
-function closest(points: Point[], to: Point, fallback: Box) {
-  let best = {
-    x: clamp(to.x, fallback.x, fallback.x + fallback.w),
-    y: clamp(to.y, fallback.y, fallback.y + fallback.h),
-  };
+function closest(points: Point[], to: Point, bounds: Box, focusY?: number) {
+  let best = { x: clamp(to.x, bounds.x, bounds.x + bounds.w), y: clamp(to.y, bounds.y, bounds.y + bounds.h) };
   let min = Infinity;
   for (const p of points) {
-    const d = (p.x - to.x) ** 2 + (p.y - to.y) ** 2;
-    if (d < min) {
-      min = d;
+    const dy = focusY === undefined ? 0 : p.y - (bounds.y + bounds.h * focusY);
+    const cost = (p.x - to.x) ** 2 + (p.y - to.y) ** 2 + 0.7 * dy ** 2;
+    if (cost < min) {
+      min = cost;
       best = p;
     }
   }
   return best;
 }
 
-function arrow(ctx: Context, label: Box, piece: Positioned, ink: Ink, claimed: Box[]) {
+/** Find the visible edge on the line from the note to the actual sampled patch. */
+function edgeTowards(outline: Point[], from: Point, patch: Point) {
+  const dx = patch.x - from.x,
+    dy = patch.y - from.y;
+  const length = Math.hypot(dx, dy);
+  if (!length) return;
+  let best: Point | undefined;
+  let score = Infinity;
+  for (const p of outline) {
+    const x = p.x - from.x,
+      y = p.y - from.y;
+    const along = (x * dx + y * dy) / length;
+    if (along <= 0 || along > length) continue;
+    const cost = Math.abs(x * dy - y * dx) / length + along * 0.025;
+    if (cost < score) {
+      best = p;
+      score = cost;
+    }
+  }
+  return best;
+}
+
+function leaderTo(label: Box, end: Point | undefined, ink: Ink, claimed: Box[]) {
+  if (!end) return;
   const centre = { x: label.x + label.w / 2, y: label.y + label.h / 2 };
-  const end = closest(piece.outline, centre, piece.box);
   const dx = end.x - centre.x,
-    dy = end.y - centre.y,
-    dist = Math.hypot(dx, dy);
-  if (dist < 1) return;
+    dy = end.y - centre.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 1) return;
   const exit = Math.min(label.w / 2 / Math.max(1, Math.abs(dx)), label.h / 2 / Math.max(1, Math.abs(dy)));
-  const a = { x: centre.x + dx * exit, y: centre.y + dy * exit },
-    b = { x: end.x - (dx * 10) / dist, y: end.y - (dy * 10) / dist };
+  const a = { x: centre.x + dx * exit, y: centre.y + dy * exit };
+  const b = { x: end.x - (dx * 8) / length, y: end.y - (dy * 8) / length };
   const span = distance(a, b);
-  if (exit >= 1 || span < 14 || span > 207) return;
-  for (const bend of [0.21, -0.19, 0]) {
+  if (exit >= 1 || span < 10 || span > 215) return;
+  for (const bend of [0.26, -0.23, 0]) {
     const mid = { x: (a.x + b.x) / 2 - (b.y - a.y) * bend, y: (a.y + b.y) / 2 + (b.x - a.x) * bend };
     let clear = true;
-    for (let t = 0.08; t < 1; t += 0.08) {
+    for (let t = 0.07; t < 1; t += 0.07) {
       const f = 1 - t,
         x = f * f * a.x + 2 * t * f * mid.x + t * t * b.x,
         y = f * f * a.y + 2 * t * f * mid.y + t * t * b.y;
@@ -286,189 +317,119 @@ function arrow(ctx: Context, label: Box, piece: Positioned, ink: Ink, claimed: B
       }
     }
     if (!clear) continue;
-    ctx.strokeStyle = pencil;
-    ctx.lineWidth = 1.8;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.quadraticCurveTo(mid.x, mid.y, b.x, b.y);
-    ctx.stroke();
+    const path = new Path2D();
+    path.moveTo(a.x, a.y);
+    path.quadraticCurveTo(mid.x, mid.y, b.x, b.y);
     const angle = Math.atan2(b.y - mid.y, b.x - mid.x);
-    ctx.beginPath();
-    ctx.moveTo(b.x - 12 * Math.cos(angle - 0.37), b.y - 12 * Math.sin(angle - 0.37));
-    ctx.lineTo(b.x, b.y);
-    ctx.lineTo(b.x - 8 * Math.cos(angle + 0.49), b.y - 8 * Math.sin(angle + 0.49));
-    ctx.stroke();
-    return;
+    path.moveTo(b.x - 11 * Math.cos(angle - 0.4), b.y - 11 * Math.sin(angle - 0.4));
+    path.lineTo(b.x, b.y);
+    path.lineTo(b.x - 7 * Math.cos(angle + 0.54), b.y - 7 * Math.sin(angle + 0.54));
+    return path;
   }
 }
 
-function caption(ctx: Context, text: string, piece: Positioned, occupied: Ink, claimed: Box[]) {
-  const maxWidth = 224;
-  let size = 38,
-    lines: string[];
+const focusY: Record<Slot, number> = {
+  top: 0.53,
+  onePiece: 0.52,
+  bag: 0.69,
+  layer: 0.7,
+  bottom: 0.62,
+  shoes: 0.53,
+};
+
+function captionPlacement(
+  piece: Positioned,
+  w: number,
+  h: number,
+  occupied: Ink,
+  claimed: Box[],
+  sample?: FabricDetail,
+) {
+  let linked: { box: Box; leader: Path2D } | undefined;
+  let adjacent: Box | undefined;
+  let linkedCost = Infinity,
+    adjacentCost = Infinity;
+  const patch = sample && piece.onPage.transformPoint({ x: sample.u, y: sample.v });
+  const choose = (box: Box, preference: number) => {
+    if (occupied(box) || claimed.some((other) => touches(other, box))) return;
+    const centre = { x: box.x + w / 2, y: box.y + h / 2 };
+    const nearest = closest(piece.outline, centre, piece.box);
+    const cost = preference + 0.45 * Math.abs(distance(centre, nearest) - 139);
+    if (cost < adjacentCost) {
+      adjacent = box;
+      adjacentCost = cost;
+    }
+    if (cost >= linkedCost) return;
+    const goal = patch
+      ? edgeTowards(piece.outline, centre, patch)
+      : closest(piece.outline, centre, piece.box, focusY[piece.slot]);
+    const leader =
+      leaderTo(box, goal, occupied, claimed) ?? (!patch ? leaderTo(box, nearest, occupied, claimed) : undefined);
+    if (leader) {
+      linked = { box, leader };
+      linkedCost = cost;
+    }
+  };
+  notePositions[piece.slot].forEach((anchor, i) => choose(nearbyBox(piece.box, anchor, w, h, 33), i * 37));
+  if (!linked) {
+    for (let y = 214; y + h <= ART_H - 24; y += 36)
+      for (let x = margin; x + w <= CARD_W - margin; x += 36) choose({ x, y, w, h }, 0);
+  }
+  // Approved captions survive a crowded composition. A disconnected fabric inset would be ambiguous.
+  return linked ?? (!sample && adjacent ? { box: adjacent, leader: undefined } : undefined);
+}
+
+function caption(
+  ctx: Context,
+  text: string,
+  piece: Positioned,
+  occupied: Ink,
+  claimed: Box[],
+  detail?: FabricDetail,
+) {
+  const maxWidth = 226;
+  let size = 43;
+  let lines: string[];
   do {
-    ctx.font = `470 ${size}px "Wearly Hand", cursive`;
+    ctx.font = `455 ${size}px "Wearly Hand", cursive`;
     lines = wrap(ctx, text, maxWidth);
     if (lines.length <= 2 || size <= 29) break;
     size -= 2;
   } while (true);
   if (!lines.length) return;
-  const pitch = size * 0.88;
-  const marks = lines.map((l) => ctx.measureText(l));
+  const pitch = size * 0.89;
+  const marks = lines.map((line) => ctx.measureText(line));
   const ascent = Math.max(...marks.map((m) => m.actualBoundingBoxAscent));
   const descent = Math.max(...marks.map((m) => m.actualBoundingBoxDescent));
-  const w = Math.min(maxWidth, Math.max(...marks.map((m) => m.width))) + 22;
-  const h = ascent + descent + (lines.length - 1) * pitch + 22;
-  const candidates = notePositions[piece.slot].map((a) => nearbyBox(piece.box, a, w, h, 27));
-  let best = candidates[0],
-    least = Infinity;
-  const choose = (box: Box, preference: number) => {
+  const textHeight = ascent + descent + (lines.length - 1) * pitch;
+  const textWidth = Math.min(maxWidth, Math.max(...marks.map((m) => m.width)));
+  // A close-up earns its space only when a clear leader connects it to its source.
+  for (const sample of detail ? [detail, undefined] : [undefined]) {
+    const sampleSpace = sample ? detailHeight + 18 : 0;
+    const w = Math.max(textWidth, sample ? detailWidth : 0) + 24;
+    const h = textHeight + sampleSpace + 25;
+    const placement = captionPlacement(piece, w, h, occupied, claimed, sample);
+    if (!placement) continue;
+    const { box, leader } = placement;
     const centre = { x: box.x + w / 2, y: box.y + h / 2 };
-    const d = distance(centre, closest(piece.outline, centre, piece.box));
-    const cost =
-      occupied(box) * 50 +
-      (claimed.some((b) => touches(b, box)) ? 1e6 : 0) +
-      preference +
-      0.34 * Math.abs(d - 118);
-    if (cost < least) {
-      least = cost;
-      best = box;
-    }
-  };
-  candidates.forEach((box, i) => choose(box, i * 40));
-  if (occupied(best) || claimed.some((b) => touches(b, best))) {
-    // Very long notes and unusual garment shapes can need a different part of the margin.
-    for (let y = 213; y + h <= ART_H - 22; y += 39)
-      for (let x = margin; x + w <= CARD_W - margin; x += 45) choose({ x, y, w, h }, 45);
-  }
-  arrow(ctx, best, piece, occupied, claimed);
-  ctx.save();
-  ctx.translate(best.x + w / 2, best.y + h / 2);
-  ctx.rotate(radians(piece.slot === "bag" || piece.slot === "layer" ? -3 : 2));
-  ctx.fillStyle = pencil;
-  ctx.textAlign = "center";
-  const first = (ascent - descent - (lines.length - 1) * pitch) / 2;
-  lines.forEach((line, i) => ctx.fillText(line, 0, first + i * pitch, maxWidth));
-  ctx.restore();
-  claimed.push(best);
-}
-
-type Flourish = "sparkle" | "ticks" | "flower" | "loop";
-
-function flourish(ctx: Context, kind: Flourish, colour: string) {
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  if (kind === "sparkle") {
-    const star = new Path2D("M -5 -23 Q -3 -6 10 -3 Q -3 1 -7 16 Q -7 3 -20 -1 Q -7 -6 -5 -23 Z");
     ctx.save();
-    ctx.translate(3, 3);
-    ctx.fillStyle = colour;
-    ctx.globalAlpha = 0.43;
-    ctx.fill(star);
-    ctx.restore();
-    ctx.strokeStyle = pencil;
-    ctx.lineWidth = 2.35;
-    ctx.stroke(star);
-    ctx.stroke(new Path2D("M 13 -16 Q 16 -22 16 -28 Q 17 -22 23 -21 Q 17 -20 15 -13 Z"));
-    ctx.fillStyle = pencil;
-    ctx.beginPath();
-    ctx.arc(18, 6, 1.65, 0, 2 * Math.PI);
-    ctx.fill();
-  } else if (kind === "flower") {
-    const petals = new Path2D("M 0 1 C -23 1 -23 -18 -12 -15 Q -4 -12 0 -2 C -10 -27 10 -28 7 -13 L 3 -2 C 22 -23 27 -6 16 -1 L 4 2 C 27 7 16 23 8 15 L 2 5 C -3 26 -19 18 -12 9 Z");
-    ctx.fillStyle = colour;
-    ctx.globalAlpha = 0.34;
-    ctx.fill(petals);
-    ctx.globalAlpha = 0.9;
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = pencil;
-    ctx.stroke(petals);
-    ctx.beginPath();
-    ctx.arc(1, 2, 2.8, 0, 2 * Math.PI);
-    ctx.fillStyle = pencil;
-    ctx.fill();
-  } else if (kind === "ticks") {
-    ctx.strokeStyle = colour;
-    ctx.globalAlpha = 0.57;
-    ctx.lineWidth = 6;
-    ctx.stroke(new Path2D("M -17 9 Q -22 0 -27 -7 M -6 5 Q -9 -8 -8 -18 M 6 7 Q 12 -2 15 -11"));
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 1.7;
-    ctx.strokeStyle = pencil;
-    ctx.stroke(new Path2D("M -14 7 Q -19 -4 -24 -10 M -3 2 Q -6 -8 -5 -21 M 9 5 L 20 -10"));
-  } else {
-    ctx.strokeStyle = colour;
-    ctx.globalAlpha = 0.37;
-    ctx.lineWidth = 5.5;
-    ctx.stroke(new Path2D("M -30 12 Q -9 16 8 6"));
-    ctx.globalAlpha = 0.88;
-    ctx.lineWidth = 2.15;
-    ctx.strokeStyle = pencil;
-    ctx.stroke(
-      new Path2D("M -32 9 C -20 14 -1 8 3 -1 C 9 -16 -12 -18 -10 -3 C -8 10 8 14 27 -6 M 30 -9 L 33 -13"),
-    );
-  }
-}
-
-function marginSketches(ctx: Context, pieces: Positioned[], hero: Positioned, labels: Box[]) {
-  const occupied = inkOn(ctx.canvas);
-  const requests: { kind: Flourish; piece: Positioned; anchors: Anchor[]; w: number; h: number }[] = [
-    {
-      kind: "sparkle",
-      piece: pieces.find((p) => p.slot === "bag") ?? hero,
-      anchors: [
-        [0.83, 0],
-        [1, 0.09],
-        [0, 0.27],
-        [0.23, 0],
-        [1, 0.75],
-      ],
-      w: 58,
-      h: 62,
-    },
-    {
-      kind: /floral|flower|botanical/i.test(hero.pattern ?? "") ? "flower" : "ticks",
-      piece: hero,
-      anchors: [
-        [1, 0.09],
-        [0.83, 0],
-        [0.14, 0],
-        [0, 0.23],
-        [1, 0.66],
-      ],
-      w: 66,
-      h: 53,
-    },
-  ];
-  const shoes = pieces.find((p) => p.slot === "shoes");
-  if (shoes && pieces.length >= 4)
-    requests.push({
-      kind: "loop",
-      piece: shoes,
-      anchors: [
-        [0.37, 1],
-        [0, 0.76],
-        [1, 0.92],
-        [0.15, 0],
-      ],
-      w: 82,
-      h: 44,
-    });
-  const reserved = [...labels];
-  for (const { kind, piece, anchors, w, h } of requests) {
-    for (const anchor of anchors) {
-      const box = nearbyBox(piece.box, anchor, w, h, 10);
-      if (occupied(box) || reserved.some((b) => touches(b, box))) continue;
-      const colour = piece.swatch && /^#[\da-f]{6}$/i.test(piece.swatch) ? piece.swatch : "#b88374";
-      ctx.save();
-      ctx.translate(box.x + w / 2, box.y + h / 2);
-      flourish(ctx, kind, colour);
-      ctx.restore();
-      reserved.push({ x: box.x - 20, y: box.y - 18, w: box.w + 40, h: box.h + 36 });
-      break;
+    if (leader) {
+      ctx.strokeStyle = "#555047";
+      ctx.lineWidth = 1.9;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.stroke(leader);
     }
+    ctx.translate(centre.x, centre.y);
+    ctx.rotate(radians(piece.slot === "bag" || piece.slot === "layer" ? -3 : 1.5));
+    if (sample) drawFabricDetail(ctx, sample.photo, -3, -(textHeight + 18) / 2);
+    ctx.textAlign = "center";
+    ctx.fillStyle = pencil;
+    const first = (ascent - descent - (lines.length - 1) * pitch + sampleSpace) / 2;
+    lines.forEach((line, i) => ctx.fillText(line, 0, first + i * pitch, maxWidth));
+    ctx.restore();
+    claimed.push(box);
+    return;
   }
 }
 
@@ -479,18 +440,18 @@ export function drawJournal(
   heroId: string | null | undefined,
   notes: CardNote[],
 ) {
-  heading(ctx, title);
-  const pieces = arrangePhotos(ctx, photos, heroId);
   const hero =
-    pieces.find((p) => p.id === heroId) ??
-    pieces.find((p) => p.slot === "top" || p.slot === "onePiece") ??
-    pieces[0];
-  if (!hero) return;
-  const occupied = inkOn(ctx.canvas),
-    labels: Box[] = [];
+    photos.find((p) => p.id === heroId) ??
+    photos.find((p) => p.slot === "onePiece" || p.slot === "top") ??
+    photos[0];
+  heading(ctx, title, hero?.swatch);
+  const pieces = arrangePhotos(ctx, photos, hero?.id);
+  const labels: Box[] = [];
   for (const note of notes) {
     const piece = pieces.find((p) => p.id === note.itemId);
-    if (piece) caption(ctx, note.text, piece, occupied, labels);
+    if (!piece) continue;
+    const detail = note.texture && piece.id === hero?.id ? fabricDetail(piece.cut) : undefined;
+    const label = note.texture && !detail ? note.texture.fallbackText : note.text;
+    caption(ctx, label, piece, inkOn(ctx.canvas), labels, detail);
   }
-  marginSketches(ctx, pieces, hero, labels);
 }

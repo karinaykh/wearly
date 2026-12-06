@@ -24,7 +24,7 @@ const BLUSH = "#E9B9C5";
 async function renderCard(look: Look): Promise<Blob> {
   if (privateSite) {
     const { photoCard } = await import("./photoLayout");
-    return photoCard(await requestForLook(look));
+    return photoCard(await requestForLook(look, { localNotes: true }));
   }
   await Promise.all([
     document.fonts.load('italic 500 92px "Cormorant Garamond"'),
@@ -156,7 +156,7 @@ async function blobToJpeg(blob: Blob, maxEdge = 1024): Promise<string> {
   return canvas.toDataURL("image/jpeg", 0.88);
 }
 /** Use the same references, palette and hero for the local photo card and the optional AI rendering. */
-async function requestForLook(look: Look): Promise<CardRequest> {
+async function requestForLook(look: Look, { localNotes = false } = {}): Promise<CardRequest> {
   const ids = SLOTS.map((s) => look.slots[s]).filter(Boolean) as string[];
   const rows = (await db.items.bulkGet(ids)).filter(Boolean);
   if (rows.length !== ids.length) throw new Error("A piece in this look is no longer in the closet");
@@ -175,6 +175,7 @@ async function requestForLook(look: Look): Promise<CardRequest> {
         colorName: item.visual.colorName ?? null,
         pattern: item.visual.pattern,
         silhouette: item.visual.silhouette ?? null,
+        ...(localNotes && { details: item.visual.details }),
       },
       image: await blobToJpeg(item.image),
     });

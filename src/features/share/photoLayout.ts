@@ -2,7 +2,8 @@ import { SLOTS, type Slot } from "../../../shared/contracts.ts";
 import { measureGarment } from "../../../shared/garmentPixels.ts";
 import { ART_H, CARD_H, CARD_W, footerLayers } from "../../../server/lib/cardLayout.ts";
 import type { CardRequest } from "../../lib/api";
-import { drawJournal, type CardNote, type GarmentPhoto } from "./journalLayout";
+import { drawJournal, type GarmentPhoto } from "./journalLayout";
+import { closetNotes, type CardNote } from "./closetNotes";
 import handFont from "../../assets/Caveat.woff?url";
 
 const paper = "#f7f7f1";
@@ -112,7 +113,6 @@ async function compose(req: CardRequest, notes: CardNote[]) {
       slot,
       cut: await garment(item.image, slot),
       swatch: req.palette?.[index],
-      pattern: item.visual?.pattern,
     });
   }
   drawJournal(ctx, pieces, req.look.title, req.look.heroItemId, notes);
@@ -128,30 +128,7 @@ export async function photoLayout(req: CardRequest, notes: CardNote[]) {
 
 /** The default share card uses local garment data. It needs no model call. */
 export async function photoCard(req: CardRequest): Promise<Blob> {
-  const slots = req.look.slots;
-  const priority = [
-    req.look.heroItemId,
-    slots.top,
-    slots.onePiece,
-    slots.layer,
-    slots.bag,
-    slots.shoes,
-    slots.bottom,
-  ];
-  const notes = [...new Set(priority)]
-    .flatMap((id) => {
-      const item = id && req.items.find((i) => i.id === id);
-      if (!item) return [];
-      const colour = item.visual?.colorName || item.visual?.primaryColor;
-      const kind = item.subcategory || item.category;
-      const label = [colour, kind]
-        .filter((word) => word && word !== "unknown")
-        .map((word) => word!.replace(/_/g, " "))
-        .join(" ");
-      return [{ itemId: item.id, text: label || item.name }];
-    })
-    .slice(0, 4);
-  const art = await compose(req, notes);
+  const art = await compose(req, closetNotes(req));
   const page = canvas(CARD_W, CARD_H),
     ctx = page.getContext("2d")!;
   ctx.fillStyle = paper;

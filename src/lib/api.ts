@@ -64,7 +64,13 @@ export interface CardItem {
   name: string;
   category: string;
   subcategory?: string;
-  visual?: { primaryColor?: string; colorName?: string | null; pattern?: string; silhouette?: string | null };
+  visual?: {
+    primaryColor?: string;
+    colorName?: string | null;
+    pattern?: string;
+    silhouette?: string | null;
+    details?: Record<string, string>;
+  };
   image?: string;
 }
 export interface CardRequest {
