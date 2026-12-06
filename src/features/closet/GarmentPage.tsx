@@ -178,7 +178,8 @@ export function GarmentPage({
       )}
       {removing && (
         <Confirm
-          line="Remove this piece from your closet?"
+          line="Remove this piece?"
+          detail="Saved looks that use it will show that a piece was removed."
           action="Remove"
           onNo={() => setRemoving(false)}
           onYes={() => void remove()}

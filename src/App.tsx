@@ -199,7 +199,8 @@ export default function App() {
 
       {asking && (
         <Confirm
-          line="Start over? This clears the closet and looks saved in this browser."
+          line="Start over?"
+          detail="This clears the closet and looks saved in this browser."
           action="Start over"
           onNo={() => setAsking(false)}
           onYes={() => void startOver()}

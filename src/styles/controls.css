@@ -303,15 +303,42 @@ button {
   font-weight: 500;
 }
 
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--s6);
+  background: rgba(48, 43, 38, 0.3);
+  animation: fade 180ms ease-out both;
+}
 .confirm {
   display: grid;
-  gap: var(--s5);
+  gap: var(--s3);
+  width: min(100%, 340px);
+  padding: var(--s6) var(--s6) var(--s3);
+  border-radius: var(--r-sheet);
+  background: var(--canvas);
+  box-shadow: 0 12px 40px rgba(48, 43, 38, 0.16);
+  animation: place 240ms var(--ease-out) both;
 }
-.confirm .empty-line {
-  text-align: left;
+.confirm-line {
+  margin: 0;
+  font: 500 17px/24px var(--font-ui);
+}
+.confirm-detail {
+  margin: 6px 0 0;
+  font: 400 14px/20px var(--font-ui);
+  color: var(--text-secondary);
 }
 .confirm-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: var(--s6);
+}
+.confirm-yes {
+  color: var(--error-text);
+  font-weight: 500;
 }
