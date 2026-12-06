@@ -28,6 +28,8 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
   useLayoutEffect(() => {
     const view = dialog.current!;
     view.showModal();
+    // Opening a dialog focuses its first button, which draws a focus ring around Back on a phone.
+    view.focus();
     return () => view.close();
   }, []);
 
@@ -86,7 +88,7 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
   }
 
   return (
-    <dialog className="step style-card-dialog" ref={dialog} aria-label="Style Card" onCancel={onClose}>
+    <dialog className="step style-card-dialog" ref={dialog} tabIndex={-1} aria-label="Style Card" onCancel={onClose}>
       <div className="step-inner">
         <div className="bar">
           <IconButton name="back" label="Back" onClick={onClose} size={17} />

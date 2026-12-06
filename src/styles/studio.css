@@ -116,6 +116,9 @@
 .bar-end {
   display: flex;
 }
+.style-card-dialog:focus {
+  outline: none;
+}
 .style-card-dialog {
   width: 100%;
   max-width: none;
@@ -238,14 +241,19 @@
   place-items: center;
   padding-top: 0;
 }
+/* Sized from the screen itself, not from a percentage of its container: Safari collapses a picture whose
+   height is a percentage of an auto-sized grid area, which left the card as a dot on iPhones.
+   190px is the bar, the foot and the body's padding around it. */
 .card-img {
-  max-width: 100%;
-  max-height: 100%;
+  display: block;
+  width: min(100%, calc((var(--vvh, 100dvh) - 190px) * 0.8));
+  height: auto;
   aspect-ratio: 4 / 5;
   border: 1px solid var(--divider);
   animation: place 420ms var(--ease-out) both;
 }
 .card-img.card-editorial {
+  width: min(100%, calc((var(--vvh, 100dvh) - 190px) * 0.72));
   aspect-ratio: 1080 / 1500;
 }
 .card-kinds {
@@ -676,13 +684,8 @@
 .card-fig {
   display: grid;
   justify-items: center;
-  gap: var(--s4);
-  max-height: 100%;
-  min-height: 0;
+  width: 100%;
   margin: 0;
-}
-.card-fig .card-img {
-  min-height: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .piece.hang,
