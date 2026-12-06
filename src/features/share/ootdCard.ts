@@ -127,11 +127,12 @@ function drawPrint(c: CanvasRenderingContext2D, cut: Cutout, p: Place, tape: str
 
 /**
  * The OOTD: a diary page, 1080x1350, made from the look's own garment photos as taped-down prints.
+ * Handwriting is set at the pen's lightest weight; anything heavier reads as a marker, not a pen.
  * No image model is involved, so every piece on the page is exactly the piece in the closet.
  */
 export async function renderOotd(look: Look): Promise<Blob> {
   await Promise.all([
-    document.fonts.load('500 124px "Caveat"'),
+    document.fonts.load('400 124px "Caveat"'),
     document.fonts.load('500 50px "Cormorant Garamond"'),
   ]);
   const present = ORDER.filter((s) => look.slots[s]);
@@ -155,7 +156,7 @@ export async function renderOotd(look: Look): Promise<Blob> {
   c.save();
   c.translate(W - 76, 96);
   c.rotate(rad(3));
-  c.font = '500 44px "Caveat"';
+  c.font = '400 44px "Caveat"';
   c.fillStyle = SECONDARY;
   c.textAlign = "right";
   c.fillText(day, 0, 0);
@@ -164,10 +165,10 @@ export async function renderOotd(look: Look): Promise<Blob> {
   // Title in handwriting over a blush marker stroke; long titles shrink to fit the page
   let size = 124;
   const room = W - 76 - 70 - 230;
-  c.font = `500 ${size}px "Caveat"`;
+  c.font = `400 ${size}px "Caveat"`;
   while (c.measureText(look.title).width > room && size > 68) {
     size -= 4;
-    c.font = `500 ${size}px "Caveat"`;
+    c.font = `400 ${size}px "Caveat"`;
   }
   const tw = Math.min(c.measureText(look.title).width, W - 140);
   c.save();
@@ -197,13 +198,35 @@ export async function renderOotd(look: Look): Promise<Blob> {
 
   // Footer: the stylist's mood for the look, the outfit's colours, the signature
   if (look.mood) {
-    const note = look.mood.length > 34 ? look.mood.slice(0, 33).trimEnd() + "…" : look.mood;
+    // The whole mood is shown: it shrinks to fit the page, then takes a second line; only past that is it shortened.
+    const room = W - 76 - 76;
+    const words = look.mood.toLowerCase().trim().split(/\s+/);
+    const fits = (text: string) => c.measureText(text).width <= room;
+    let size = 54;
+    c.font = `400 ${size}px "Caveat"`;
+    while (!fits(words.join(" ")) && size > 44) {
+      size -= 2;
+      c.font = `400 ${size}px "Caveat"`;
+    }
+    const lines: string[] = [];
+    let line = "";
+    for (const word of words) {
+      if (line && !fits(line + " " + word)) {
+        lines.push(line);
+        line = word;
+      } else line = line ? line + " " + word : word;
+    }
+    lines.push(line);
+    if (lines.length > 2) {
+      let last = lines[1];
+      while (last && !fits(last + "…")) last = last.slice(0, last.lastIndexOf(" "));
+      lines.splice(1, lines.length - 1, last + "…");
+    }
     c.save();
-    c.translate(76, 1196);
+    c.translate(76, lines.length > 1 ? 1166 : 1196);
     c.rotate(rad(-2));
-    c.font = '500 54px "Caveat"';
     c.fillStyle = INK;
-    c.fillText(note.toLowerCase(), 0, 0);
+    lines.forEach((text, n) => c.fillText(text, 0, n * (size - 4)));
     c.restore();
   }
   const fy = 1272;
