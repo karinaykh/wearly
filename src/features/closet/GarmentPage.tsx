@@ -1,5 +1,5 @@
 import { useLive } from "../../db/useLive";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { db, type ClosetItem } from "../../db/db";
 import { BlobImage } from "../../components/BlobImage";
 import { Act, IconButton } from "../../components/Icon";
@@ -32,6 +32,7 @@ export function GarmentPage({
   const [name, setName] = useState(item.name);
   const [category, setCategory] = useState(item.category);
   const [recat, setRecat] = useState(false);
+  const nameField = useRef<HTMLTextAreaElement>(null);
 
   function rename() {
     const next = name.trim();
@@ -85,6 +86,7 @@ export function GarmentPage({
           </button>
           <div>
             <textarea
+              ref={nameField}
               className="garment-name garment-name-field"
               rows={2}
               value={name}
@@ -126,13 +128,29 @@ export function GarmentPage({
         </div>
         {canStyle && (
           <div className="step-foot step-foot-end">
-            <Act onClick={() => onStyle(item)}>Style this piece</Act>
+            <Act onClick={() => onStyle(item)} twinkle>
+              Style this piece
+            </Act>
           </div>
         )}
       </div>
       {menu && (
         <div className="sheet-backdrop" onClick={() => setMenu(false)}>
           <div className="sheet menu" role="dialog" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setMenu(false);
+                // once the menu has closed, put the cursor in the name with all of it selected
+                setTimeout(() => {
+                  nameField.current?.focus();
+                  nameField.current?.select();
+                }, 0);
+              }}
+            >
+              Rename
+            </button>
             {canCompare && (
               <button
                 type="button"

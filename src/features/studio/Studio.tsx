@@ -37,21 +37,26 @@ export function lookNote(look: Look): string | null {
 }
 
 export function Studio({
-  anchorId,
-  onAnchor,
-  onClearAnchor,
+  keptIds,
+  onKeep,
+  startNow,
+  onStarted,
   onOpenLook,
   onAdd,
 }: {
-  anchorId: string | null;
-  onAnchor: (id: string) => void;
-  onClearAnchor: () => void;
+  /** Pieces to keep in every look: at most one per role, the first chosen leading the look. */
+  keptIds: string[];
+  onKeep: (ids: string[]) => void;
+  /** Start styling as soon as the closet is read, without showing the brief first. */
+  startNow: boolean;
+  onStarted: () => void;
   onOpenLook: (look: Look, locked: string[]) => void;
   onAdd: () => void;
 }) {
   const items = useLive(() => db.items.toArray(), []);
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items]);
-  const [stage, setStage] = useState<Stage>({ kind: "brief" });
+  // Arriving from "Style this piece" skips the brief and goes straight to looks built around that piece.
+  const [stage, setStage] = useState<Stage>(startNow ? { kind: "loading" } : { kind: "brief" });
   const [occasion, setOccasion] = useState<string | null>(null);
   const [mood, setMood] = useState<string | null>(null);
   const [text, setText] = useState("");
@@ -69,6 +74,24 @@ export function Studio({
     return () => ctl.abort();
   }, [city]);
 
+  // Styling straight from a piece waits briefly for the weather, then goes ahead with or without it.
+  const begun = useRef(false);
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (!startNow) return;
+    const t = setTimeout(() => setWaited(true), 2500);
+    return () => clearTimeout(t);
+  }, [startNow]);
+  useEffect(() => {
+    if (!startNow || begun.current || !items || (weather === "loading" && !waited)) return;
+    begun.current = true;
+    onStarted();
+    const has = (c: string) => items.some((i) => i.category === c);
+    if ((has("tops") && has("bottoms")) || has("dresses")) void create();
+    else setStage({ kind: "brief" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNow, items, weather, waited]);
+
   const [choosing, setChoosing] = useState(false);
   const [pickCat, setPickCat] = useState<string>("all");
   const [colours, setColours] = useState<string[]>([]);
@@ -79,7 +102,18 @@ export function Studio({
   };
 
   if (!items) return null;
-  const anchor: ClosetItem | undefined = anchorId ? byId.get(anchorId) : undefined;
+  const kept = keptIds.map((id) => byId.get(id)).filter((i): i is ClosetItem => !!i);
+  const isKept = (id: string) => kept.some((k) => k.id === id);
+  // A look has one top, one bottom, one pair of shoes: keeping a second of a role swaps out the first.
+  // A dress stands in for a top and a bottom, so keeping one releases the other.
+  function toggleKeep(item: ClosetItem) {
+    if (isKept(item.id)) return onKeep(kept.filter((k) => k.id !== item.id).map((k) => k.id));
+    const clash = (k: ClosetItem) =>
+      k.category === item.category ||
+      (item.category === "dresses" && (k.category === "tops" || k.category === "bottoms")) ||
+      (k.category === "dresses" && (item.category === "tops" || item.category === "bottoms"));
+    onKeep([...kept.filter((k) => !clash(k)).map((k) => k.id), item.id]);
+  }
   const count = (c: string) => items.filter((i) => i.category === c).length;
   const canStyle = (count("tops") > 0 && count("bottoms") > 0) || count("dresses") > 0;
 
@@ -95,11 +129,11 @@ export function Studio({
     );
   }
 
-  // The strip shows the newest few pieces; the rest are behind "more".
-  const newest = [...items].sort((a, b) => b.createdAt - a.createdAt);
-  let strip = newest.slice(0, 7);
-  // Pieces keep their place when tapped; a piece chosen from the full closet is brought to the front.
-  if (anchor && !strip.some((i) => i.id === anchor.id)) strip = [anchor, ...strip.slice(0, 6)];
+  // Only pieces that can fill a place in a look can be kept.
+  const stylable = items.filter((i) => ["tops", "bottoms", "dresses", "layers", "shoes", "bags"].includes(i.category));
+  // The strip leads with the kept pieces, so what is locked is always in view, then the newest few; the rest are behind "more".
+  const newest = [...stylable].sort((a, b) => b.createdAt - a.createdAt).filter((i) => !isKept(i.id));
+  const strip = [...kept, ...newest].slice(0, Math.max(7, kept.length));
   // Colours actually present in this closet, most common first.
   const tally = new Map<string, number>();
   for (const i of items) {
@@ -135,8 +169,8 @@ export function Studio({
           city: typeof weather === "object" ? weather.city : undefined,
           weather: typeof weather === "object" ? { summary: weather.summary, source: "live" } : null,
         },
-        anchorItemId: anchor?.id ?? null,
-        lockedItemIds: anchor ? [anchor.id] : [],
+        anchorItemId: kept[0]?.id ?? null,
+        lockedItemIds: kept.map((k) => k.id),
         excludedItemIds: [],
         excludedCategories: [],
         requestedLooks: 3,
@@ -200,7 +234,7 @@ export function Studio({
                 type="button"
                 className="look"
                 aria-label={`Open ${look.title}`}
-                onClick={() => onOpenLook(look, anchor ? [anchor.id] : [])}
+                onClick={() => onOpenLook(look, kept.map((k) => k.id))}
               >
                 <Board slots={look.slots} byId={byId} />
                 <span className="look-foot">
@@ -245,18 +279,18 @@ export function Studio({
       </div>
 
       <div className="group">
-        <p className="meta">Build around a piece, or leave it to Wearly</p>
+        <p className="meta">Build around a few pieces, or leave it to Wearly</p>
         <div className="strip">
           {strip.map((i) => {
-            const on = i.id === anchorId;
+            const on = isKept(i.id);
             return (
               <button
                 key={i.id}
                 type="button"
                 className={`well strip-item${on ? " strip-on" : ""}`}
-                aria-label={on ? `Stop building around ${i.name}` : `Build around ${i.name}`}
+                aria-label={on ? `Stop keeping ${i.name}` : `Keep ${i.name} in every look`}
                 aria-pressed={on}
-                onClick={() => (on ? onClearAnchor() : onAnchor(i.id))}
+                onClick={() => toggleKeep(i)}
               >
                 <BlobImage blob={i.thumb} alt="" className="well-img" />
                 {on && (
@@ -267,7 +301,7 @@ export function Studio({
               </button>
             );
           })}
-          {items.length > strip.length && (
+          {stylable.length > strip.length && (
             <button type="button" className="well strip-item strip-more" aria-label="Choose from the whole closet" onClick={() => setChoosing(true)}>
               <Icon name="more" size={20} />
             </button>
@@ -331,14 +365,16 @@ export function Studio({
       </div>
 
       <div className="brief-foot">
-        <Act onClick={create}>Create my looks</Act>
+        <Act onClick={create} twinkle>
+          Create my looks
+        </Act>
       </div>
       {choosing && (
         <div className="sheet-backdrop" onClick={() => setChoosing(false)}>
           <div className="sheet pick-sheet" role="dialog" aria-label="Choose a piece to build around" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <div className="chips sheet-chips" role="tablist" aria-label="Category">
-                {["all", ...new Set(items.map((i) => i.category))].map((c) => (
+                {["all", ...new Set(stylable.map((i) => i.category))].map((c) => (
                   <button key={c} type="button" role="tab" className="chip" aria-selected={pickCat === c} onClick={() => setPickCat(c)}>
                     {c[0].toUpperCase() + c.slice(1)}
                   </button>
@@ -347,16 +383,17 @@ export function Studio({
               <IconButton name="close" label="Close" onClick={() => setChoosing(false)} size={16} />
             </div>
             <ul className="swap-grid">
-              {items
+              {stylable
                 .filter((i) => pickCat === "all" || i.category === pickCat)
                 .map((i) => (
                   <li key={i.id}>
                     <button
                       type="button"
-                      className={`well swap-opt${i.id === anchorId ? " swap-on" : ""}`}
-                      aria-label={`Build around ${i.name}`}
+                      className={`well swap-opt${isKept(i.id) ? " swap-on" : ""}`}
+                      aria-label={isKept(i.id) ? `Stop keeping ${i.name}` : `Keep ${i.name} in every look`}
+                      aria-pressed={isKept(i.id)}
                       onClick={() => {
-                        onAnchor(i.id);
+                        toggleKeep(i);
                         setChoosing(false);
                       }}
                     >

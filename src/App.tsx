@@ -36,7 +36,9 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("closet");
   const [picked, setPicked] = useState<{ files: File[]; hint?: string } | null>(null);
   const [garment, setGarment] = useState<ClosetItem | null>(null);
-  const [anchorId, setAnchorId] = useState<string | null>(null);
+  // Pieces the person wants in every look, in the order they chose them.
+  const [keptIds, setKeptIds] = useState<string[]>([]);
+  const [styleNow, setStyleNow] = useState(false);
   const [editing, setEditing] = useState<{ look: Look; locked: string[]; savedId?: string } | null>(null);
   const [sharing, setSharing] = useState<Look | null>(null);
   const [menu, setMenu] = useState(false);
@@ -109,9 +111,10 @@ export default function App() {
           {tab === "closet" && <Closet onAdd={() => pick()} onOpen={setGarment} onSample={useSample} />}
           {tab === "studio" && (
             <Studio
-              anchorId={anchorId}
-              onAnchor={setAnchorId}
-              onClearAnchor={() => setAnchorId(null)}
+              keptIds={keptIds}
+              onKeep={setKeptIds}
+              startNow={styleNow}
+              onStarted={() => setStyleNow(false)}
               onOpenLook={(look, locked) => setEditing({ look, locked })}
               onAdd={() => pick()}
             />
@@ -151,7 +154,8 @@ export default function App() {
           onClose={() => setGarment(null)}
           onStyle={(item) => {
             setGarment(null);
-            setAnchorId(item.id);
+            setKeptIds([item.id]);
+            setStyleNow(true);
             setTab("studio");
           }}
         />

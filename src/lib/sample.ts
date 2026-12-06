@@ -17,14 +17,16 @@ interface SampleEntry {
   revision?: number;
 }
 
-type Manifest = { version?: number; items: SampleEntry[] };
+/** `retired` lists sample pieces that were withdrawn, each with the piece that stands in for it in saved looks. */
+type Manifest = { version?: number; retired?: Record<string, string>; items: SampleEntry[] };
 const SEEN = "wearly.sampleVersion";
 
 /** A sample piece this closet lacks, or holds with an older photo than the published one. */
-function pending(all: SampleEntry[], have: Map<string, ClosetItem>) {
+function pending(all: SampleEntry[], have: Map<string, ClosetItem>, retired: Record<string, string> = {}) {
   const added = all.filter((s) => !have.has(s.id));
   const updated = all.filter((s) => have.has(s.id) && (s.revision ?? 0) > (have.get(s.id)!.photoRevision ?? 0));
-  return { added, updated };
+  const withdrawn = Object.keys(retired).filter((id) => have.has(id));
+  return { added, updated, withdrawn };
 }
 
 async function sampleRows() {
@@ -37,10 +39,10 @@ export async function newSamplePieces(): Promise<number> {
   try {
     const res = await fetch("/sample-wardrobe/manifest.json");
     if (!res.ok) return 0;
-    const { version = 1, items } = (await res.json()) as Manifest;
+    const { version = 1, retired, items } = (await res.json()) as Manifest;
     if (Number(localStorage.getItem(SEEN) ?? 0) >= version) return 0;
-    const { added, updated } = pending(items, await sampleRows());
-    return added.length + updated.length;
+    const { added, updated, withdrawn } = pending(items, await sampleRows(), retired);
+    return added.length + updated.length + withdrawn.length;
   } catch {
     return 0;
   }
@@ -48,14 +50,15 @@ export async function newSamplePieces(): Promise<number> {
 
 /**
  * Copy the labelled sample closet into this browser. Each visitor gets their own copy.
- * A closet that already holds an older sample gains the new pieces and the corrected photos; nothing else changes.
+ * A closet that already holds an older sample gains the new pieces and the corrected photos, and loses any
+ * withdrawn sample piece, with saved looks moved to its stand-in. The person's own pieces are never touched.
  * Returns how many pieces were added and how many photos were replaced, or throws if it can't be loaded.
  */
 export async function loadSampleCloset(): Promise<{ added: number; updated: number }> {
   const res = await fetch("/sample-wardrobe/manifest.json");
   if (!res.ok) throw new Error("sample closet unavailable");
-  const { version = 1, items: all } = (await res.json()) as Manifest;
-  const { added, updated } = pending(all, await sampleRows());
+  const { version = 1, retired = {}, items: all } = (await res.json()) as Manifest;
+  const { added, updated, withdrawn } = pending(all, await sampleRows(), retired);
   const photos = async (s: SampleEntry) => ({
     image: await (await fetch(s.image)).blob(),
     thumb: await (await fetch(s.thumb)).blob(),
@@ -81,6 +84,18 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
   );
   await db.items.bulkPut(rows);
   for (const s of updated) await db.items.update(s.id, await photos(s));
+  if (withdrawn.length) {
+    await db.transaction("rw", db.items, db.looks, async () => {
+      await db.items.bulkDelete(withdrawn);
+      await db.looks.toCollection().modify((look) => {
+        for (const slot of Object.keys(look.slots) as (keyof typeof look.slots)[]) {
+          const id = look.slots[slot];
+          if (id && withdrawn.includes(id)) look.slots[slot] = retired[id];
+        }
+        if (look.heroItemId && withdrawn.includes(look.heroItemId)) look.heroItemId = retired[look.heroItemId];
+      });
+    });
+  }
   localStorage.setItem(SEEN, String(version));
-  return { added: rows.length, updated: updated.length };
+  return { added: rows.length, updated: updated.length + withdrawn.length };
 }

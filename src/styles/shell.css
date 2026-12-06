@@ -67,20 +67,33 @@
   place-items: center;
   width: 52px;
   height: 28px;
-  border-radius: 999px;
-  transition: background var(--t-micro) ease;
+}
+.tab svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+.tab svg path {
+  vector-effect: non-scaling-stroke;
+  transition: fill var(--t-micro) ease;
 }
 .tab-label {
+  padding: 0 5px;
   font: 400 12px/16px var(--font-ui);
 }
+/* The current place: its icon fills with blush and its name sits on the marker stroke, like a main action. */
 .tab-active {
   color: var(--ink);
 }
-.tab-active .tab-pill {
-  background: var(--brand-blush);
+.tab-active .tab-fill {
+  fill: var(--brand-blush);
 }
 .tab-active .tab-label {
   font-weight: 500;
+  background: var(--mk) no-repeat 0 92% / 100% 6px;
 }
 
 /* Welcome */
@@ -297,15 +310,14 @@
     border-radius: 999px;
   }
   .tab-pill {
-    width: 36px;
-    background: none !important;
+    width: 40px;
   }
   .tab-label {
     font-size: 15px;
     line-height: 20px;
   }
-  .tab-active {
-    background: var(--brand-blush);
+  .tab-active .tab-label {
+    background-size: 100% 8px;
   }
   .shell-main {
     padding-top: var(--s4);
