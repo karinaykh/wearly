@@ -201,8 +201,18 @@ export async function editorialBrief(bodyInput: unknown, res: Reply, ai: Stylist
   res.json(out);
 }
 
+const cardDirections = [
+  "Overrides (these take precedence over the typography and wordmark guidance above):",
+  "1. Title: write the outfit title by hand in the same neat, thin pen script as the notes, like a diary heading, in soft black, on one line, only about twice the size of the notes. No serif or printed headline.",
+  "2. Do not draw the wearly wordmark, any logo or any footer text. The application adds its own logo below the artwork.",
+  "3. The palette is empty, so draw no colour swatches.",
+  "4. Layout: first place all the garments, each one whole and fully inside the page with a clear margin on all four sides. No garment may touch or run off any edge, and none may be cut in half. Scale the garments down if that is what it takes to fit them all.",
+  "5. Text: print each annotation exactly once and no words other than the title and the annotations. Never print labels such as hero, items, palette or mood.",
+  "6. The page is one flat sheet that fills the whole image edge to edge: no notebook, paper edge, shadow, border lines, frame or coloured background around it.",
+].join(" ");
+
 /** Prompt and labelled references for the artistic card. Exported so models can be compared offline. */
-export function cardParts(body: CardRequest, instructions: string, layoutOverrides = ""): Part[] | null {
+export function cardParts(body: CardRequest, instructions: string, compositionPreference?: string): Part[] | null {
   const pieces = selected(body);
   if (!pieces) return null;
   const ids = pieces.map((p) => p.item.id);
@@ -215,22 +225,18 @@ export function cardParts(body: CardRequest, instructions: string, layoutOverrid
     annotations: body.brief.annotations
       .filter((a) => ids.includes(a.itemId))
       .map((a) => ({ garment: nameOf.get(a.itemId), text: a.text })),
+    ...(compositionPreference && { compositionPreference }),
     palette: [],
     publicOccasionLabel: null,
     garments: pieces.map(({ role, item }) => ({ role, garment: item.name })),
   };
-  const prompt = [
-    instructions,
-    "Final outfit brief:\n" + JSON.stringify(brief),
-    layoutOverrides,
-    hero ? "Give the most visual weight to the " + nameOf.get(hero) + "." : "",
-    "The attached reference photos follow in the order listed.",
-  ].filter(Boolean).join("\n\n");
+  const directions = hero ? cardDirections + " 7. Give the most visual weight to the " + nameOf.get(hero) + "." : cardDirections;
+  const prompt = [instructions, "Final outfit brief:\n" + JSON.stringify(brief), directions, "Garment references follow."].join("\n\n");
   const parts: Part[] = [{ text: prompt }];
-  for (const [index, { role, item }] of pieces.entries()) {
+  for (const { role, item } of pieces) {
     const p = dataUrlPart(item.image);
     if (!p) return null;
-    parts.push({ text: `Reference image ${index + 1} (${role}): ${item.name}` }, p);
+    parts.push({ text: `Garment reference (${role}): ${item.name}` }, p);
   }
   return parts;
 }

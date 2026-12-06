@@ -10,6 +10,7 @@ import { IconButton } from "../../components/Icon";
 import { lookNote } from "./Studio";
 import { Mic } from "../../components/Mic";
 import { Act, Icon } from "../../components/Icon";
+import { MagazineAction, magazineKey } from "../share/MagazinePage";
 
 const SLOT_NAME: Record<Slot, string> = {
   top: "Top",
@@ -36,7 +37,7 @@ export function Editor({
   locked: string[];
   savedId?: string;
   onClose: () => void;
-  onShare: (look: Look, illustrate?: boolean) => void;
+  onShare: (look: Look) => void;
   covered?: boolean;
   onSaved: (saved: boolean) => void;
 }) {
@@ -56,25 +57,45 @@ export function Editor({
   const abort = useRef<AbortController | null>(null);
   const rowId = useRef<string | null>(savedId ?? null);
   const [askOpen, setAskOpen] = useState(false);
+  const saving = useRef(false);
 
   const edited = sig(slots) !== sig(look.slots);
-  const current: Look = { ...look, slots };
+  const current: Look = {
+    ...look, slots,
+    ...(edited && import.meta.env.MODE === "sites" && {
+      rationale: "",
+      contextConsiderations: { weather: null, occasion: null, preferences: null },
+    }),
+  };
   const isSaved = savedSig === sig(slots);
+  const pageKey = import.meta.env.MODE === "sites" ? magazineKey(current, byId) : "";
 
   async function save() {
     // The bookmark is a toggle: tapping it on a saved look takes the look out of the Lookbook.
-    if (isSaved) {
-      if (rowId.current) await db.looks.delete(rowId.current);
-      rowId.current = null;
-      setSavedSig(null);
-      onSaved(false);
-      return;
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      if (isSaved) {
+        if (rowId.current) await db.looks.delete(rowId.current);
+        rowId.current = null;
+        setSavedSig(null);
+        onSaved(false);
+        return;
+      }
+      const existing = import.meta.env.MODE === "sites" ? rowId.current : null;
+      const row: SavedLook = {
+        ...current, id: existing ?? `look_${crypto.randomUUID().slice(0, 8)}`,
+        occasion: null, savedAt: Date.now(),
+      };
+      await db.looks.put(row);
+      rowId.current = row.id;
+      setSavedSig(sig(slots));
+      onSaved(true);
+    } catch {
+      setReply("Couldn’t update your Lookbook. Please try again.");
+    } finally {
+      saving.current = false;
     }
-    const row: SavedLook = { ...current, id: `look_${crypto.randomUUID().slice(0, 8)}`, occasion: null, savedAt: Date.now() };
-    await db.looks.add(row);
-    rowId.current = row.id;
-    setSavedSig(sig(slots));
-    onSaved(true);
   }
 
   function toggleLock(id: string) {
@@ -163,14 +184,18 @@ export function Editor({
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
           <h1 className="look-title editor-title">{look.title}</h1>
           <span className="bar-end">
-            <IconButton
-              name="bookmark"
-              label={isSaved ? "Remove from Lookbook" : "Save look"}
-              on={isSaved}
-              onClick={save}
-              size={15}
-            />
-            <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
+            {import.meta.env.MODE === "sites" ? (
+              <button className="quiet lookbook-save" type="button" onClick={save} aria-pressed={isSaved}
+                title={isSaved ? "Remove from Lookbook" : "Save to Lookbook"}>
+                <Icon name="bookmark" size={14} />
+                {isSaved ? "Saved to Lookbook" : "Save to Lookbook"}
+              </button>
+            ) : (
+              <>
+                <IconButton name="bookmark" label={isSaved ? "Remove from Lookbook" : "Save look"} on={isSaved} onClick={save} size={15} />
+                <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
+              </>
+            )}
           </span>
         </div>
 
@@ -251,9 +276,7 @@ export function Editor({
           ) : (
             <>
               {import.meta.env.MODE === "sites" && (
-                <button type="button" className="quiet" onClick={() => onShare(current, true)}>
-                  Create magazine page
-                </button>
+                <MagazineAction key={pageKey} cacheKey={pageKey} look={current} byId={byId} />
               )}
               {previous ? (
                 <button type="button" className="quiet" onClick={undo}>

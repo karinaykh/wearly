@@ -114,6 +114,25 @@
 .bar-end {
   display: flex;
 }
+.lookbook-save {
+  gap: 6px;
+  margin-inline: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.lookbook-save[aria-pressed="true"] .icon {
+  fill: var(--brand-blush);
+}
+.magazine-dialog {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+}
+.magazine-action .quiet:disabled { cursor: default; }
 .editor-body {
   display: grid;
   gap: var(--s4);
@@ -610,7 +629,7 @@
   }
 }
 @font-face {
-  font-family: "Wearly Hand";
+  font-family: "Caveat";
   src: url("../assets/Caveat.woff") format("woff");
   font-style: normal;
   font-weight: 400 700;

@@ -86,18 +86,18 @@ interface CardResult {
   meta?: { passedChecks?: number; source?: "ai"; garmentSource?: "closet_photos" };
 }
 
-/** The private magazine page places each selected catalogue photo in an AI-designed layout. */
-export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<CardResult> {
+/** Generate a page from the selected photos. The Site runs the creative brief within the same request. */
+export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<string> {
   if (import.meta.env.MODE === "sites") {
     const result = await parse<CardResult>(await post("/api/editorial/card", { ...req, count: 1 }, signal));
     if (result.meta?.source !== "ai" || result.meta.garmentSource !== "closet_photos" || !result.image) {
       throw new Error("The photographic magazine page was unavailable.");
     }
-    return result;
+    return result.image;
   }
   const response = await parse<{ creativeDirection: string; publicOccasionLabel: string | null;
     annotations: { itemId: string; text: string }[] }>(await post("/api/editorial/brief", req, signal));
   const { creativeDirection, annotations, publicOccasionLabel } = response;
   const brief = { creativeDirection, annotations, publicOccasionLabel };
-  return parse<CardResult>(await post("/api/editorial/card", { ...req, brief, count: 1 }, signal));
+  return (await parse<CardResult>(await post("/api/editorial/card", { ...req, brief, count: 1 }, signal))).image;
 }

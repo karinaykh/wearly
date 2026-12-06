@@ -38,7 +38,7 @@ export default function App() {
   const [garment, setGarment] = useState<ClosetItem | null>(null);
   const [anchorId, setAnchorId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ look: Look; locked: string[]; savedId?: string } | null>(null);
-  const [sharing, setSharing] = useState<{ look: Look; illustrate: boolean } | null>(null);
+  const [sharing, setSharing] = useState<Look | null>(null);
   const [menu, setMenu] = useState(false);
   const [asking, setAsking] = useState(false);
   const [toast, setToast] = useState<{ text: string; ok: boolean } | null>(null);
@@ -159,12 +159,12 @@ export default function App() {
           savedId={editing.savedId}
           onClose={() => setEditing(null)}
           covered={!!sharing}
-          onShare={(look, illustrate = false) => setSharing({ look, illustrate })}
+          onShare={setSharing}
           onSaved={(saved) => setToast({ text: saved ? "Look saved" : "Removed from your Lookbook", ok: true })}
         />
       )}
 
-      {sharing && <StyleCard look={sharing.look} startIllustration={sharing.illustrate} onClose={() => setSharing(null)} />}
+      {import.meta.env.MODE !== "sites" && sharing && <StyleCard look={sharing} onClose={() => setSharing(null)} />}
 
       {picked && (
         <ImportFlow

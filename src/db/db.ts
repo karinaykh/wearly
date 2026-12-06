@@ -35,6 +35,7 @@ export interface SavedLook extends Look {
 class WearlyDB extends Dexie {
   items!: Table<ClosetItem, string>;
   looks!: Table<SavedLook, string>;
+  magazinePages!: Table<{ key: string; image: Blob }, string>;
 
   constructor() {
     super("wearly");
@@ -42,6 +43,7 @@ class WearlyDB extends Dexie {
       items: "id, category, origin, createdAt",
       looks: "id, savedAt",
     });
+    this.version(2).stores({ magazinePages: "key" });
   }
 }
 
