@@ -63,8 +63,10 @@
 }
 .waiting-page {
   justify-items: center;
+  align-content: center;
   gap: var(--s5);
-  padding-top: 18dvh;
+  /* centred in the space between the header and the tab bar */
+  min-height: calc(100dvh - 170px);
   text-align: center;
 }
 
@@ -212,6 +214,22 @@
 .saved-title {
   font-size: 20px;
   line-height: 24px;
+  text-align: left;
+}
+.saved-look {
+  height: 100%;
+  align-content: start;
+}
+/* Title, then the look's colours beneath it, the same on every card. */
+.saved-foot {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  margin-top: var(--s1);
+}
+.saved-foot .swatches i {
+  width: 12px;
+  height: 12px;
 }
 
 /* Style Card */
@@ -283,12 +301,18 @@
 }
 .hung-hook {
   display: block;
+  position: relative;
+  z-index: 1;
+}
+.hung-eye {
+  fill: var(--canvas);
 }
 .hung-piece {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4;
-  margin-top: -1px;
+  /* the card comes up behind the hook's stem to its eyelet */
+  margin-top: -13px;
   border-radius: 8px;
   overflow: hidden;
 }

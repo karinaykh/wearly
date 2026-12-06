@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { db, type SavedLook } from "../../db/db";
 import { useLive } from "../../db/useLive";
-import { Board } from "../../components/Board";
+import { Board, Swatches } from "../../components/Board";
 import { StillHanger } from "../../components/Rail";
 import { Act } from "../../components/Icon";
 
@@ -28,12 +28,16 @@ export function Lookbook({ onOpen, onCreate }: { onOpen: (look: SavedLook) => vo
       <ul className="grid">
         {looks.map((look, i) => (
           <li key={look.id} className="placed" style={{ ["--i" as string]: Math.min(i, 8) }}>
-            <button type="button" className="tile" onClick={() => onOpen(look)}>
+            {/* The same quiet card as a Studio look, without the explanation: these looks are already chosen. */}
+            <button type="button" className="tile look saved-look" onClick={() => onOpen(look)}>
               <span className="saved-board">
                 <Board slots={look.slots} byId={byId} animate={false} />
                 {Object.values(look.slots).some((id) => id && !byId.has(id)) && <span className="tag">A piece was removed</span>}
               </span>
-              <span className="look-title saved-title">{look.title}</span>
+              <span className="saved-foot">
+                <span className="look-title saved-title">{look.title}</span>
+                <Swatches slots={look.slots} byId={byId} />
+              </span>
             </button>
           </li>
         ))}

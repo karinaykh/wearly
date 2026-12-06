@@ -23,8 +23,10 @@ export function HangingOutfit({ look }: { look: Look }) {
           const cut = cutouts.get(item.id);
           return (
             <li key={item.id} className="hung-item" style={{ ["--i" as string]: i }}>
-              <svg className="ink hung-hook" width="22" height="22" viewBox="54 19 16 16">
-                <path d="M58.5 25.5 C58.5 22.5 60.5 21 62.5 21 C65 21 66.5 23 66 25.2 C65.6 27.3 62.3 28 62.3 31 V35" />
+              {/* The hook passes in front of the card and ends in an eyelet, so the card hangs from it. */}
+              <svg className="ink hung-hook" width="22" height="36" viewBox="54 19 16 26">
+                <path d="M58.5 25.5 C58.5 22.5 60.5 21 62.5 21 C65 21 66.5 23 66 25.2 C65.6 27.3 62.3 28 62.3 31 V40.4" />
+                <path className="hung-eye" d="M60.6 42 a1.7 1.7 0 1 0 3.4 0 a1.7 1.7 0 1 0 -3.4 0" />
               </svg>
               {cut && (
                 <span className="hung-piece placed" style={{ background: cut.bg, ["--i" as string]: i }}>
