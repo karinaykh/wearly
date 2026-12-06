@@ -114,15 +114,6 @@
 .bar-end {
   display: flex;
 }
-.lookbook-save {
-  gap: 6px;
-  margin-inline: 8px;
-  font-size: 13px;
-  white-space: nowrap;
-}
-.lookbook-save[aria-pressed="true"] .icon {
-  fill: var(--brand-blush);
-}
 .magazine-dialog {
   width: 100%;
   max-width: none;
@@ -132,7 +123,15 @@
   border: 0;
   color: var(--ink);
 }
-.magazine-action .quiet:disabled { cursor: default; }
+.magazine-action .ico:disabled {
+  color: var(--text-secondary);
+  cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .magazine-action [aria-busy="true"] .icon {
+    animation: breathe 1.4s ease-in-out infinite alternate;
+  }
+}
 .editor-body {
   display: grid;
   gap: var(--s4);

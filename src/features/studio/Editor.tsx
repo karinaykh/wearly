@@ -184,17 +184,15 @@ export function Editor({
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
           <h1 className="look-title editor-title">{look.title}</h1>
           <span className="bar-end">
-            {import.meta.env.MODE === "sites" ? (
-              <button className="quiet lookbook-save" type="button" onClick={save} aria-pressed={isSaved}
-                title={isSaved ? "Remove from Lookbook" : "Save to Lookbook"}>
-                <Icon name="bookmark" size={14} />
-                {isSaved ? "Saved to Lookbook" : "Save to Lookbook"}
-              </button>
-            ) : (
-              <>
-                <IconButton name="bookmark" label={isSaved ? "Remove from Lookbook" : "Save look"} on={isSaved} onClick={save} size={15} />
-                <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
-              </>
+            <IconButton
+              name="bookmark"
+              label={isSaved ? "Remove from Lookbook" : import.meta.env.MODE === "sites" ? "Save to Lookbook" : "Save look"}
+              on={isSaved}
+              onClick={save}
+              size={15}
+            />
+            {import.meta.env.MODE !== "sites" && (
+              <IconButton name="share" label="Make a Style Card" onClick={() => onShare(current)} size={19} />
             )}
           </span>
         </div>

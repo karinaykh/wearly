@@ -2,7 +2,7 @@
 
 ## Private OpenAI pilot
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** to load the 11 bundled pieces. **Save to Lookbook** saves the outfit as an editable grid of closet photos. **Generate magazine page** runs the original hackathon creative brief and Tokyo image prompt with the individual photos and a preference for natural garment overlaps. The Site adds the measured swatches and Wearly signature. **Share image** shares the finished JPEG or downloads it on devices without file sharing. Pages are saved in this browser so the same outfit can be reopened after a refresh.
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** to load the 11 bundled pieces. The bookmark saves the outfit as an editable grid of closet photos. The magazine-page icon runs the original hackathon creative brief and Tokyo image prompt with the individual photos and a preference for natural garment overlaps. The Site adds the measured swatches and Wearly signature. The share arrow on the finished page shares the JPEG or downloads it on devices without file sharing. Pages are saved in this browser so the same outfit can be reopened after a refresh.
 
 Bag uploads use the wider source photo during ordinary catalogue tidying. When intake detects a clipped strap, the same cleanup step recovers visible detail or estimates the missing span between matching ends. The closet keeps the original crop and shows it when you tap the tidied photo.
 

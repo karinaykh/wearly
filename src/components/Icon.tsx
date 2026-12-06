@@ -28,6 +28,10 @@ const PATHS = {
     d: "M4 5.5 H16 M8 5.5 V3.6 H12 V5.5 M5.5 5.5 L6.3 16.4 H13.7 L14.5 5.5 M8.5 8.5 V13.5 M11.5 8.5 V13.5",
   },
   bookmark: { box: "0 0 20 22", d: "M5 3 H15 V19 L10 15.2 L5 19 Z" },
+  magazine: {
+    box: "0 0 24 24",
+    d: "M4.5 2.5h15v19h-15z M7.5 6.5h9 M7.5 10h5v7h-5z M15 10h2 M15 13h2 M15 16h1.5",
+  },
   share: {
     box: "0 0 22 22",
     d: "M11 14 C10.8 10.5 11.2 6.5 11 3 M11 3 L6.8 7 M11 3 L15.2 7 M6.5 10.5 H5 C4.2 10.5 3.7 11 3.7 11.8 V18 C3.7 18.8 4.2 19.3 5 19.3 H17 C17.8 19.3 18.3 18.8 18.3 18 V11.8 C18.3 11 17.8 10.5 17 10.5 H15.5",
@@ -110,9 +114,11 @@ export function IconButton({
   name,
   label,
   onClick,
-  on = false,
+  on,
   small = false,
   size,
+  disabled,
+  busy,
 }: {
   name: IconName;
   label: string;
@@ -120,13 +126,17 @@ export function IconButton({
   on?: boolean;
   small?: boolean;
   size?: number;
+  disabled?: boolean;
+  busy?: boolean;
 }) {
   return (
     <button
       type="button"
       className={`ico${on ? " ico-on" : ""}${small ? " ico-sm" : ""}`}
       aria-label={label}
-      aria-pressed={on || undefined}
+      aria-pressed={on}
+      aria-busy={busy}
+      disabled={disabled}
       onClick={onClick}
     >
       <Icon name={name} size={size ?? (small ? 14 : 18)} />

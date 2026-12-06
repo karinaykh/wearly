@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
-import { Act, IconButton } from "../../components/Icon";
+import { IconButton } from "../../components/Icon";
 import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
 import { useLive } from "../../db/useLive";
 import { ApiFailure, editorialCard } from "../../lib/api";
@@ -73,9 +73,14 @@ export function MagazineAction({ cacheKey, look, byId }: {
 
   return (
     <div className="magazine-action">
-      <button type="button" className="quiet" disabled={busy || cached === undefined} onClick={open} aria-busy={busy}>
-        {busy ? "Generating magazine page…" : cached ? "View magazine page" : "Generate magazine page"}
-      </button>
+      <IconButton
+        name="magazine"
+        label={busy ? "Generating magazine page…" : cached ? "View magazine page" : "Generate magazine page"}
+        disabled={busy || cached === undefined}
+        busy={busy}
+        onClick={open}
+        size={22}
+      />
       {error && <p className="meta" role="status">{error}</p>}
       {page && createPortal(<MagazinePage image={page} title={look.title} onClose={() => setPage(null)} />, document.body)}
     </div>
@@ -118,7 +123,7 @@ function MagazinePage({ image, title, onClose }: { image: Blob; title: string; o
           {url && <img className="card-img card-editorial" src={url} alt={title + " magazine page"} />}
         </div>
         {notice && <p className="meta card-note" role="status">{notice}</p>}
-        <div className="step-foot card-foot"><Act mark="share" onClick={share}>Share image</Act></div>
+        <div className="step-foot card-foot"><IconButton name="share" label="Share image" onClick={share} size={22} /></div>
       </div>
     </dialog>
   );
