@@ -1,4 +1,4 @@
-import { db, type ClosetItem } from "../db/db";
+import { db, magazineKey, SAMPLE_CLOSET, type ClosetItem, type SavedLook } from "../db/db";
 import type { Category, DetectedItem } from "../../shared/contracts.ts";
 
 interface SampleEntry {
@@ -18,8 +18,11 @@ interface SampleEntry {
 }
 
 /** `retired` lists sample pieces that were withdrawn, each with the piece that stands in for it in saved looks. */
-type Manifest = { version?: number; retired?: Record<string, string>; items: SampleEntry[] };
-const SEEN = "wearly.sampleVersion";
+interface SampleLook {
+  look: Omit<SavedLook, "savedAt">;
+  editorial: string;
+}
+type Manifest = { version?: number; retired?: Record<string, string>; items: SampleEntry[]; lookbookExample?: SampleLook };
 
 /** A sample piece this closet lacks, or holds with an older photo than the published one. */
 function pending(all: SampleEntry[], have: Map<string, ClosetItem>, retired: Record<string, string> = {}) {
@@ -40,12 +43,28 @@ export async function newSamplePieces(): Promise<number> {
     const res = await fetch("/sample-wardrobe/manifest.json");
     if (!res.ok) return 0;
     const { version = 1, retired, items } = (await res.json()) as Manifest;
-    if (Number(localStorage.getItem(SEEN) ?? 0) >= version) return 0;
+    if (((await db.sampleImports.get(SAMPLE_CLOSET))?.version ?? 0) >= version) return 0;
     const { added, updated, withdrawn } = pending(items, await sampleRows(), retired);
     return added.length + updated.length + withdrawn.length;
   } catch {
     return 0;
   }
+}
+
+async function samplePhoto(path: string) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error("Sample photo unavailable");
+  const photo = await res.blob();
+  if (!photo.size || photo.type.startsWith("text/")) throw new Error("Invalid sample photo");
+  return photo;
+}
+
+async function saveSampleLook({ look }: SampleLook, image: Blob, savedAt: number) {
+  const ids = Object.values(look.slots).filter((id): id is string => id !== null);
+  const pieces = (await db.items.bulkGet(ids)).filter((row): row is ClosetItem => row !== undefined);
+  if (pieces.length !== ids.length) throw new Error("Missing sample outfit piece");
+  await db.looks.add({ ...look, savedAt });
+  await db.magazinePages.add({ key: magazineKey(look, pieces), image, revision: 1 });
 }
 
 /**
@@ -57,38 +76,33 @@ export async function newSamplePieces(): Promise<number> {
 export async function loadSampleCloset(): Promise<{ added: number; updated: number }> {
   const res = await fetch("/sample-wardrobe/manifest.json");
   if (!res.ok) throw new Error("sample closet unavailable");
-  const { version = 1, retired = {}, items: all } = (await res.json()) as Manifest;
-  const { added, updated, withdrawn } = pending(all, await sampleRows(), retired);
-  // A piece's three pictures are fetched together, and so are the pieces: one at a time was ten times slower.
-  const blob = async (url: string) => (await fetch(url)).blob();
-  const photos = async (s: SampleEntry) => {
-    const [image, thumb, original] = await Promise.all([blob(s.image), blob(s.thumb), s.original ? blob(s.original) : undefined]);
-    return { image, thumb, original, photoRevision: s.revision };
-  };
-  const now = Date.now();
-  const rows: ClosetItem[] = await Promise.all(
-    added.map(async (s, i) => ({
-      id: s.id,
-      name: s.name,
-      category: s.category,
-      subcategory: s.subcategory,
-      visual: s.visual,
-      styling: s.styling,
-      climate: s.climate,
-      ...(await photos(s)),
-      origin: "sample" as const,
-      representation: "enhanced" as const,
-      partial: false,
-      createdAt: now - 1000 - i,
+  const { version = 1, retired = {}, items: all, lookbookExample } = (await res.json()) as Manifest;
+  const previous = await db.sampleImports.get(SAMPLE_CLOSET);
+  const example = !previous && import.meta.env.MODE === "sites" ? lookbookExample : undefined;
+  const missing = pending(all, await sampleRows(), retired);
+  const requested = [...missing.added, ...missing.updated];
+  // Fetch first. A failed download leaves both the closet and the first-import receipt untouched.
+  const [downloads, editorial] = await Promise.all([
+    Promise.all(requested.map(async s => {
+      const [image, thumb, original] = await Promise.all([
+        samplePhoto(s.image), samplePhoto(s.thumb), s.original ? samplePhoto(s.original) : undefined,
+      ]);
+      return [s.id, { image, thumb, original, photoRevision: s.revision }] as const;
     })),
-  );
-  await db.items.bulkPut(rows);
-  const fresh = await Promise.all(updated.map(async (s) => [s.id, await photos(s)] as const));
-  await db.transaction("rw", db.items, async () => {
-    for (const [id, change] of fresh) await db.items.update(id, change);
-  });
-  if (withdrawn.length) {
-    await db.transaction("rw", db.items, db.looks, async () => {
+    example ? samplePhoto(example.editorial) : undefined,
+  ]);
+  const photos = new Map(downloads);
+  return db.transaction("rw", [db.items, db.looks, db.magazinePages, db.sampleImports], async () => {
+    // Another tab can finish the import or edit its look while these photos are downloading.
+    const { added, updated, withdrawn } = pending(requested, await sampleRows(), retired);
+    const now = Date.now();
+    await db.items.bulkAdd(added.map((s, i) => ({
+      id: s.id, name: s.name, category: s.category, subcategory: s.subcategory,
+      visual: s.visual, styling: s.styling, climate: s.climate, ...photos.get(s.id)!,
+      origin: "sample" as const, representation: "enhanced" as const, partial: false, createdAt: now - 1000 - i,
+    })));
+    for (const s of updated) await db.items.update(s.id, photos.get(s.id)!);
+    if (withdrawn.length) {
       await db.items.bulkDelete(withdrawn);
       await db.looks.toCollection().modify((look) => {
         for (const slot of Object.keys(look.slots) as (keyof typeof look.slots)[]) {
@@ -97,8 +111,10 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
         }
         if (look.heroItemId && withdrawn.includes(look.heroItemId)) look.heroItemId = retired[look.heroItemId];
       });
-    });
-  }
-  localStorage.setItem(SEEN, String(version));
-  return { added: rows.length, updated: updated.length + withdrawn.length };
+    }
+    const receipt = await db.sampleImports.get(SAMPLE_CLOSET);
+    if (!receipt && example && editorial) await saveSampleLook(example, editorial, now);
+    await db.sampleImports.put({ id: SAMPLE_CLOSET, version: Math.max(version, receipt?.version ?? 0) });
+    return { added: added.length, updated: updated.length + withdrawn.length };
+  });
 }

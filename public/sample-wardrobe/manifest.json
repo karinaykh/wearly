@@ -3,6 +3,28 @@
  "retired": {
   "sample_bag_03": "sample_bag_01"
  },
+ "lookbookExample": {
+  "editorial": "/sample-wardrobe/mustard-contrast.jpg",
+  "look": {
+   "id": "sample_look_mustard_contrast",
+   "title": "Mustard Contrast",
+   "outfitType": "separates",
+   "slots": {
+    "top": "sample_top_01",
+    "bottom": "sample_bottom_02",
+    "onePiece": null,
+    "layer": "sample_layer_02",
+    "shoes": "sample_shoes_02",
+    "bag": "sample_bag_02"
+   },
+   "heroItemId": "sample_top_01",
+   "mood": "An unhurried dinner",
+   "styleTags": [],
+   "rationale": "The charcoal blazer frames the pleated mustard top. Dark wide-leg trousers continue the line and cream sandals lighten the hem.",
+   "contextConsiderations": { "weather": null, "occasion": null, "preferences": null },
+   "occasion": null
+  }
+ },
  "items": [
   {
    "id": "sample_top_01",
@@ -200,7 +222,7 @@
   },
   {
    "id": "sample_bottom_02",
-   "name": "Dark brown pleated wide-leg trousers",
+   "name": "Dark brown wide-leg trousers",
    "category": "bottoms",
    "subcategory": "trousers",
    "visual": {
@@ -228,7 +250,7 @@
      "brunch_social",
      "dinner_date"
     ],
-    "description": "Pleated wide-leg trousers in a dark brown tone with a smooth drape."
+    "description": "Full-length dark brown trousers with a wide leg and a soft drape."
    },
    "climate": {
     "seasons": [

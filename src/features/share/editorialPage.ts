@@ -1,5 +1,5 @@
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
-import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
+import { db, dataUrlToBlob, magazineKey, type ClosetItem } from "../../db/db";
 import { ApiFailure, editorialCard } from "../../lib/api";
 import { outfitReferences } from "./outfitReferences";
 
@@ -8,16 +8,6 @@ export class PageNotice extends Error {}
 
 const demoPages = new Map<string, Blob>();
 const pending = new Map<string, Promise<Blob>>();
-
-function magazineKey(look: Look, items: ClosetItem[]) {
-  const byId = new Map(items.map(item => [item.id, item]));
-  const photos = SLOTS.map(slot => {
-    const id = look.slots[slot];
-    const item = id ? byId.get(id) : undefined;
-    return item ? [item.id, item.name, item.photoRevision ?? 0, item.image.size] : id ?? null;
-  });
-  return JSON.stringify([look.title, look.mood, look.rationale, photos]);
-}
 
 async function draw(look: Look, items: ClosetItem[], signal?: AbortSignal, requestId?: string) {
   const refs = await outfitReferences(look, items);
