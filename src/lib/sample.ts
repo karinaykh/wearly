@@ -1,3 +1,4 @@
+import { preference } from "../db/siteCloset";
 import { db, type ClosetItem } from "../db/db";
 import type { Category, DetectedItem } from "../../shared/contracts.ts";
 
@@ -40,7 +41,7 @@ export async function newSamplePieces(): Promise<number> {
     const res = await fetch("/sample-wardrobe/manifest.json");
     if (!res.ok) return 0;
     const { version = 1, retired, items } = (await res.json()) as Manifest;
-    if (Number(localStorage.getItem(SEEN) ?? 0) >= version) return 0;
+    if (Number(localStorage.getItem(preference(SEEN)) ?? 0) >= version) return 0;
     const { added, updated, withdrawn } = pending(items, await sampleRows(), retired);
     return added.length + updated.length + withdrawn.length;
   } catch {
@@ -82,13 +83,13 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
       createdAt: now - 1000 - i,
     })),
   );
-  await db.items.bulkPut(rows);
+  await db.edit(() => db.items.bulkPut(rows));
   const fresh = await Promise.all(updated.map(async (s) => [s.id, await photos(s)] as const));
-  await db.transaction("rw", db.items, async () => {
+  await db.edit(async () => {
     for (const [id, change] of fresh) await db.items.update(id, change);
   });
   if (withdrawn.length) {
-    await db.transaction("rw", db.items, db.looks, async () => {
+    await db.edit(async () => {
       await db.items.bulkDelete(withdrawn);
       await db.looks.toCollection().modify((look) => {
         for (const slot of Object.keys(look.slots) as (keyof typeof look.slots)[]) {
@@ -99,6 +100,6 @@ export async function loadSampleCloset(): Promise<{ added: number; updated: numb
       });
     });
   }
-  localStorage.setItem(SEEN, String(version));
+  localStorage.setItem(preference(SEEN), String(version));
   return { added: rows.length, updated: updated.length + withdrawn.length };
 }

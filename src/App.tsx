@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Look } from "../shared/contracts.ts";
 import { db, type ClosetItem } from "./db/db";
 import { useLive } from "./db/useLive";
+import { clearOnboarding, preference } from "./db/siteCloset";
 import { Welcome } from "./features/onboarding/Welcome";
 import { FirstEdit } from "./features/onboarding/FirstEdit";
 import { Closet } from "./features/closet/Closet";
@@ -20,19 +21,37 @@ import { loadSampleCloset, newSamplePieces } from "./lib/sample";
 const ENTERED = "wearly.entered";
 const ONBOARDED = "wearly.onboarded";
 
+const privateSite = import.meta.env.MODE === "sites";
+const resetLink = new URLSearchParams(location.search).has("reset");
+
 async function startOver() {
-  localStorage.removeItem(ENTERED);
-  localStorage.removeItem(ONBOARDED);
-  await db.delete();
-  location.replace(location.pathname);
+  if (privateSite) {
+    await db.reset();
+    clearOnboarding();
+  } else {
+    await db.delete();
+    clearOnboarding();
+    location.replace(location.pathname);
+  }
 }
 
-// Visiting /?reset clears this browser's closet and returns to Welcome (handy for demos and testing).
-if (new URLSearchParams(location.search).has("reset")) void startOver();
+// The original demo shortcut operates only on the demo's browser database.
+if (resetLink && !privateSite) void startOver();
 
-export default function App() {
-  const [entered, setEntered] = useState(() => localStorage.getItem(ENTERED) === "1");
-  const [onboarded, setOnboarded] = useState(() => localStorage.getItem(ONBOARDED) === "1");
+export default function App({ hasCloset = false }: { hasCloset?: boolean }) {
+  const [entered, setEntered] = useState(() => hasCloset || localStorage.getItem(preference(ENTERED)) === "1");
+  const [onboarded, setOnboarded] = useState(() => localStorage.getItem(preference(ONBOARDED)) === "1" ||
+    (hasCloset && localStorage.getItem(preference(ENTERED)) !== "1"));
+  useEffect(() => {
+    // A returning owner's new device goes to Closet. Someone currently adding their
+    // first favourites can still finish the existing onboarding at their own pace.
+    if (hasCloset && localStorage.getItem(preference(ENTERED)) !== "1") {
+      localStorage.setItem(preference(ENTERED), "1");
+      localStorage.setItem(preference(ONBOARDED), "1");
+      setEntered(true);
+      setOnboarded(true);
+    }
+  }, [hasCloset]);
   const [tab, setTab] = useState<Tab>("closet");
   const [picked, setPicked] = useState<{ files: File[]; hint?: string } | null>(null);
   const [garment, setGarment] = useState<ClosetItem | null>(null);
@@ -42,11 +61,23 @@ export default function App() {
   const [editing, setEditing] = useState<{ look: Look; locked: string[]; savedId?: string } | null>(null);
   const [sharing, setSharing] = useState<Look | null>(null);
   const [menu, setMenu] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(() => privateSite && new URLSearchParams(location.search).has("reset"));
+  useEffect(() => {
+    if (privateSite && resetLink) {
+      const url = new URL(location.href);
+      url.searchParams.delete("reset");
+      history.replaceState(history.state, "", url);
+    }
+  }, []);
   const [toast, setToast] = useState<{ text: string; ok: boolean; busy?: boolean } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const hint = useRef<string | undefined>(undefined);
   const hasSample = (useLive(() => db.items.where("origin").equals("sample").count(), []) ?? 0) > 0;
+  useEffect(() => {
+    const notify = (event: Event) => setToast({ text: (event as CustomEvent<string>).detail, ok: false });
+    window.addEventListener("wearly-sync-notice", notify);
+    return () => window.removeEventListener("wearly-sync-notice", notify);
+  }, []);
   // A closet that already holds an older sample is offered the pieces added since.
   const [moreSample, setMoreSample] = useState(0);
   useEffect(() => {
@@ -67,8 +98,8 @@ export default function App() {
   };
 
   const finish = (next: Tab) => {
-    localStorage.setItem(ENTERED, "1");
-    localStorage.setItem(ONBOARDED, "1");
+    localStorage.setItem(preference(ENTERED), "1");
+    localStorage.setItem(preference(ONBOARDED), "1");
     setEntered(true);
     setOnboarded(true);
     setTab(next);
@@ -92,7 +123,7 @@ export default function App() {
     screen = (
       <Welcome
         onStart={() => {
-          localStorage.setItem(ENTERED, "1");
+          localStorage.setItem(preference(ENTERED), "1");
           setEntered(true);
         }}
         onSample={useSample}
@@ -200,10 +231,10 @@ export default function App() {
       {asking && (
         <Confirm
           line="Start over?"
-          detail="This clears the closet and looks saved in this browser."
+          detail={privateSite ? "This clears your pieces, saved looks and editorial pages on all your devices." : "This clears the closet and looks saved in this browser."}
           action="Start over"
           onNo={() => setAsking(false)}
-          onYes={() => void startOver()}
+          onYes={() => void startOver().catch(() => { setAsking(false); setToast({ text: "Couldn’t clear your closet. Please try again.", ok: false }); })}
         />
       )}
 

@@ -65,8 +65,12 @@ export async function editorialPage(look: Look, redraw: boolean, signal: AbortSi
     // Another tab may have finished this same request while we waited for the lock.
     const latest = await db.magazinePages.get(key);
     if (latest && (!redraw || !saved || latest.revision !== saved.revision)) return latest.image;
+    const generation = (await db.state.get("closet"))?.generation;
     const image = await draw(look, items);
-    await db.magazinePages.put({ key, image, revision: (latest?.revision ?? 0) + 1 });
+    await db.edit(async () => {
+      if ((await db.state.get("closet"))?.generation === generation)
+        await db.magazinePages.put({ key, image, revision: (latest?.revision ?? 0) + 1 });
+    });
     return image;
   }
 

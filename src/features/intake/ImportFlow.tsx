@@ -205,7 +205,7 @@ export function ImportFlow({
           createdAt: now + i,
         })),
       );
-      await db.items.bulkAdd(rows);
+      await db.edit(() => db.items.bulkAdd(rows));
       // Pieces still being tidied are saved now and swap to the clean image when it arrives.
       chosen.forEach((c, i) => {
         if (c.tidy !== "pending") return;
@@ -216,7 +216,7 @@ export function ImportFlow({
             if (!r) return;
             const image = await dataUrlToBlob(r.image),
               thumb = await dataUrlToBlob(r.thumb);
-            await db.transaction("rw", db.items, async () => {
+            await db.edit(async () => {
               const saved = await db.items.get(ids[i]);
               if (saved?.representation === "crop" && (r.representation !== "repaired" || saved.category === "bags"))
                 await db.items.update(ids[i], {

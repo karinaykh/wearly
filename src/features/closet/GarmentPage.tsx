@@ -1,5 +1,5 @@
 import { useLive } from "../../db/useLive";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { db, type ClosetItem } from "../../db/db";
 import { BlobImage } from "../../components/BlobImage";
 import { Act, IconButton } from "../../components/Icon";
@@ -26,23 +26,24 @@ export function GarmentPage({
   onClose: () => void;
   onStyle: (item: ClosetItem) => void;
 }) {
-  const current = useLive(() => db.items.get(opened.id), [opened.id]);
-  const item = current ?? opened;
+  const current = useLive(async () => ({ item: await db.items.get(opened.id) }), [opened.id]);
+  useEffect(() => { if (current && !current.item) onClose(); }, [current, onClose]);
+  const item = current?.item ?? opened;
   const [original, setOriginal] = useState(false);
-  const [name, setName] = useState(item.name);
-  const [category, setCategory] = useState(item.category);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const { category } = item;
   const [recat, setRecat] = useState(false);
   const nameField = useRef<HTMLTextAreaElement>(null);
 
-  function rename() {
-    const next = name.trim();
-    if (!next) return setName(item.name);
-    if (next !== item.name) void db.items.update(item.id, { name: next });
+  async function rename() {
+    if (nameDraft === null) return;
+    const next = nameDraft.trim();
+    if (next && next !== item.name) await db.edit(() => db.items.update(item.id, { name: next }));
+    setNameDraft(null);
   }
   function move(c: ClosetItem["category"]) {
-    setCategory(c);
     setRecat(false);
-    void db.items.update(item.id, { category: c });
+    void db.edit(() => db.items.update(item.id, { category: c }));
   }
 
   const facts = [
@@ -58,7 +59,7 @@ export function GarmentPage({
   const [removing, setRemoving] = useState(false);
   const [menu, setMenu] = useState(false);
   async function remove() {
-    await db.items.delete(item.id);
+    await db.edit(() => db.items.delete(item.id));
     onClose();
   }
 
@@ -89,11 +90,11 @@ export function GarmentPage({
               ref={nameField}
               className="garment-name garment-name-field"
               rows={2}
-              value={name}
+              value={nameDraft ?? item.name}
               maxLength={80}
               aria-label="Name of this piece"
               enterKeyHint="done"
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setNameDraft(e.target.value)}
               onBlur={rename}
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;

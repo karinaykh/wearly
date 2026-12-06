@@ -2,13 +2,15 @@
 
 ## Private OpenAI pilot
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** to load the 11 bundled pieces. The bookmark saves the editable outfit to Lookbook. The share arrow beside it opens the Style Card. The photo grid appears while Wearly sketches, then the finished magazine page takes its place. Download or share the image on screen. The circular arrow sketches another version. The Site uses the original hackathon creative brief and Tokyo image prompt with the individual photos, natural overlaps, measured swatches and Wearly signature. The latest magazine page for each outfit is saved in this browser.
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** to load the 24 bundled pieces. The bookmark saves the editable outfit to Lookbook. The share arrow beside it opens the Style Card. The photo grid appears while Wearly sketches, then the finished magazine page takes its place. Download or share the image on screen. The circular arrow sketches another version. The Site uses the original hackathon creative brief and Tokyo image prompt with the individual photos, natural overlaps, measured swatches and Wearly signature. The latest magazine page for each outfit reopens on your other signed-in devices.
 
 Bag uploads use the wider source photo during ordinary catalogue tidying. When intake detects a clipped strap, the same cleanup step recovers visible detail or estimates the missing span between matching ends. The closet keeps the original crop and shows it when you tap the tidied photo.
 
-The Site reads `OPENAI_API_KEY` from its server-side secret settings. The browser stores the closet in IndexedDB. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing. A different hostname starts with its own closet.
+The private Site syncs your garments, photos, saved looks and editorial pages across devices signed in to the same ChatGPT account. On the original Site URL, the browser imports its existing IndexedDB closet once. D1 holds the records and private R2 holds the image bytes. Edits stay in the local cache until the connection resumes. A new session verifies your Site identity before showing the cache. Start over asks before clearing your closet on every device.
 
-Run `npm ci`, `npm run build` and `npm start` for the private build. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture uses the built Site worker and needs FFmpeg with the flite filter.
+The Site reads `OPENAI_API_KEY` from its server-side secret settings. Recognition and styling send the selected photos and wardrobe inputs to OpenAI for processing.
+
+Run `npm ci`, `npm run build` and `npm start` for a local preview with a fixture account and local D1/R2. `npm run test:closet` tests two independent browser databases, interrupted migration, account isolation, offline changes, conflicts and reset using bundled sample photos. `node sites/smoke.mjs` runs the built Worker against offline fixtures. With the test key available in the server environment, `node sites/smoke.mjs --live` tests styling and a shoe-only revision on the sample. `node --experimental-strip-types server/scripts/sample-openai.ts --media` also tests garment cleanup, editorial artwork, image checks and synthetic voice. The media fixture uses the built Site worker and needs FFmpeg with the flite filter.
 
 ## Original hackathon demo
 

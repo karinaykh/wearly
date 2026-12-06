@@ -7,8 +7,9 @@ import p07 from "../server/prompts/p07.md";
 import p09 from "../server/prompts/p09.md";
 import { analyse, card, enhance, magazineSnapshot, voice } from "./media.ts";
 import { ApiProblem, openAI, type ModelSettings } from "./openai.ts";
+import { closet, type ClosetBindings } from "./closet.ts";
 
-interface Environment extends ModelSettings {
+interface Environment extends ModelSettings, ClosetBindings {
   ASSETS: { fetch(request: Request): Promise<Response> };
   AI_RATE_LIMIT_PER_5MIN?: string;
 }
@@ -35,10 +36,7 @@ const routes = new Set(["/api/style", "/api/style/revise", "/api/editorial/brief
 // This Site has one owner. Its in-memory burst limit is separate from any future account quota.
 let recent: number[] = [];
 
-async function readBody(req: Request, multipart: boolean, maxBytes: number) {
-  const type = req.headers.get("Content-Type") ?? "";
-  if (!(multipart ? /^multipart\/form-data\b/i : /^application\/json\b/i).test(type))
-    throw new ApiProblem(415, "unsupported_type", "The request format could not be read.");
+async function readBlob(req: Request, maxBytes: number) {
   const tooLarge = () => new ApiProblem(413, "body_too_large", "That upload is too large. Try a smaller one.");
   if (Number(req.headers.get("Content-Length")) > maxBytes) throw tooLarge();
   const reader = req.body?.getReader();
@@ -52,7 +50,14 @@ async function readBody(req: Request, multipart: boolean, maxBytes: number) {
     if (size > maxBytes) { await reader.cancel(); throw tooLarge(); }
     parts.push(new Uint8Array(value).buffer);
   }
-  const body = new Response(new Blob(parts), { headers: { "Content-Type": type } });
+  return new Blob(parts);
+}
+
+async function readBody(req: Request, multipart: boolean, maxBytes: number) {
+  const type = req.headers.get("Content-Type") ?? "";
+  if (!(multipart ? /^multipart\/form-data\b/i : /^application\/json\b/i).test(type))
+    throw new ApiProblem(415, "unsupported_type", "The request format could not be read.");
+  const body = new Response(await readBlob(req, maxBytes), { headers: { "Content-Type": type } });
   try { return multipart ? await body.formData() : await body.json(); }
   catch { throw new ApiProblem(400, "invalid_request", "The request could not be read."); }
 }
@@ -68,6 +73,7 @@ async function serve(req: Request, env: Environment) {
   }
   if (path === "/api/health" && req.method === "GET") return json({ ok: true, service: "wearly", aiConfigured: Boolean(env.OPENAI_API_KEY) });
   if (path === "/api/weather" && req.method === "GET") return workflow(res => weather(Object.fromEntries(url.searchParams), res));
+  if (path === "/api/closet" || path.startsWith("/api/closet/")) return closet(req, env, path, readBlob);
   if (!routes.has(path)) throw new ApiProblem(404, "not_found", "Unknown API route.");
   if (req.method !== "POST") throw new ApiProblem(405, "method_not_allowed", "This action requires a POST request.");
   const origin = req.headers.get("Origin");

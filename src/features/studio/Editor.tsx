@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { SLOT_CATEGORY, type Look, type Slot } from "../../../shared/contracts.ts";
+import { SLOT_CATEGORY, SLOTS, type Look, type Slot } from "../../../shared/contracts.ts";
 import { db, type SavedLook } from "../../db/db";
 import { useLive } from "../../db/useLive";
 import { ApiFailure, restyle } from "../../lib/api";
@@ -55,6 +55,7 @@ export function Editor({
   const [previous, setPrevious] = useState<{ look: Look; slots: Slots } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const rowId = useRef<string | null>(savedId ?? null);
+  const lastSavedLook = useRef<Look>(initial);
   const [askOpen, setAskOpen] = useState(false);
   const saving = useRef(false);
 
@@ -74,7 +75,8 @@ export function Editor({
     saving.current = true;
     try {
       if (isSaved) {
-        if (rowId.current) await db.looks.delete(rowId.current);
+        const id = rowId.current;
+        if (id) await db.edit(() => db.looks.delete(id));
         rowId.current = null;
         setSavedSig(null);
         onSaved(false);
@@ -85,9 +87,27 @@ export function Editor({
         ...current, id: existing ?? `look_${crypto.randomUUID().slice(0, 8)}`,
         occasion: null, savedAt: Date.now(),
       };
-      await db.looks.put(row);
-      rowId.current = row.id;
-      setSavedSig(sig(slots));
+      const saved = await db.edit(async () => {
+        if (!existing) { await db.looks.add(row); return row; }
+        const latest = await db.looks.get(existing);
+        if (!latest) throw new Error("Removed look");
+        // Apply the changes made on this open board to the latest saved look.
+        const before = lastSavedLook.current;
+        for (const field of Object.keys(current) as (keyof Look)[]) {
+          if (["id", "savedAt", "occasion", "slots"].includes(field)) continue;
+          if (JSON.stringify(before[field]) !== JSON.stringify(current[field]))
+            Object.assign(latest, { [field]: current[field] });
+        }
+        for (const slot of SLOTS) if (current.slots[slot] !== before.slots[slot]) latest.slots[slot] = current.slots[slot];
+        latest.savedAt = row.savedAt;
+        await db.looks.put(latest);
+        return latest;
+      });
+      rowId.current = saved.id;
+      lastSavedLook.current = saved;
+      setLook(saved);
+      setSlots(saved.slots);
+      setSavedSig(sig(saved.slots));
       onSaved(true);
     } catch {
       setReply("Couldn’t update your Lookbook. Please try again.");

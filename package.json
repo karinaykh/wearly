@@ -16,7 +16,8 @@
     "build:site": "node sites/build.mjs",
     "dev:demo": "concurrently -n web,api \"vite\" \"tsx watch --env-file-if-exists=.env server/index.ts\"",
     "build:demo": "vite build",
-    "start:demo": "tsx server/index.ts"
+    "start:demo": "tsx server/index.ts",
+    "test:closet": "npm run build && node --import tsx --test sites/closet-sync.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
@@ -40,6 +41,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.0.1",
+    "miniflare": "^4.20260730.0"
   }
 }

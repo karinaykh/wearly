@@ -13,3 +13,6 @@ raw/
 
 # session notes (private)
 handoffs/
+
+# Local fixture D1 and R2 storage
+.wearly-preview/

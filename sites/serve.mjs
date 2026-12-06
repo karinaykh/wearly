@@ -4,6 +4,7 @@ import { open } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { parseArgs } from "node:util";
+import { localCloset } from "./local-closet.mjs";
 
 const { values } = parseArgs({ options: {
   host: { type: "string", default: "127.0.0.1" }, port: { type: "string", default: process.env.PORT || "5173" },
@@ -12,6 +13,9 @@ const { values } = parseArgs({ options: {
 if (values.build) await import("./build.mjs");
 const { default: worker } = await import("../dist/server/index.js");
 const root = resolve("dist/client");
+const { DB, BUCKET } = await localCloset(".wearly-preview");
+const loopback = ["127.0.0.1", "localhost", "::1"].includes(values.host);
+const localUser = process.env.WEARLY_LOCAL_PREVIEW_USER || (loopback ? "wearly-fixture-preview" : undefined);
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css",
   ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".json": "application/json" };
 const ASSETS = {
@@ -35,9 +39,13 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://" + req.headers.host);
     const method = req.method;
-    const options = { method, headers: req.headers, duplex: "half" };
+    const headers = new Headers(Object.entries(req.headers).flatMap(([key, value]) =>
+      Array.isArray(value) ? value.map(entry => [key, entry]) : value === undefined ? [] : [[key, value]]));
+    headers.delete("oai-authenticated-user-id");
+    if (localUser) headers.set("oai-authenticated-user-id", localUser);
+    const options = { method, headers, duplex: "half" };
     if (method !== "GET" && method !== "HEAD") options.body = Readable.toWeb(req);
-    const response = await worker.fetch(new Request(url, options), { ...process.env, ASSETS });
+    const response = await worker.fetch(new Request(url, options), { ...process.env, ASSETS, DB, BUCKET });
     res.writeHead(response.status, Object.fromEntries(response.headers));
     if (response.body) Readable.fromWeb(response.body).pipe(res);
     else res.end();

@@ -1,3 +1,4 @@
+import { preference } from "../db/siteCloset";
 /** Real forecast from Open-Meteo (no key, no account). Only the city name is sent. */
 export interface Weather {
   city: string;
@@ -11,7 +12,7 @@ export interface Weather {
 }
 
 const CITY_KEY = "wearly.city";
-export const savedCity = () => localStorage.getItem(CITY_KEY) || "Singapore";
+export const savedCity = () => localStorage.getItem(preference(CITY_KEY)) || "Singapore";
 
 function describe(code: number): string {
   if (code === 0) return "clear";
@@ -46,7 +47,7 @@ export async function getWeather(city: string, signal?: AbortSignal): Promise<We
   const rainChance: number | null = f.daily.precipitation_probability_max?.[0] ?? null;
   const label = describe(f.current.weather_code);
   const rain = rainChance == null ? "" : rainChance >= 60 ? `, rain likely (${rainChance}%)` : rainChance >= 30 ? `, some chance of rain (${rainChance}%)` : "";
-  localStorage.setItem(CITY_KEY, place.name);
+  localStorage.setItem(preference(CITY_KEY), place.name);
   return {
     city: place.name,
     temp,
