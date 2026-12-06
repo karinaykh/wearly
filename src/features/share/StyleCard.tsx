@@ -260,7 +260,7 @@ function CardView({
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "") || "look";
   const gridFile = useDownload(grid, `${slug}-wearly-grid.png`);
-  const artFile = useDownload(art?.blob, `${slug}-wearly-illustration.jpg`);
+  const artFile = useDownload(art?.blob, `${slug}-wearly-${privateSite ? "magazine" : "illustration"}.jpg`);
   const card = showArt ? artFile : gridFile;
   const canShare = !!card && navigator.canShare?.({ files: [card.file] });
 
@@ -277,6 +277,8 @@ function CardView({
       live = false;
     };
   }, [look, items]);
+
+  const progressText = privateSite ? "Composing your magazine page…" : "Illustrating your outfit…";
 
   async function illustrate() {
     if (pending.current) return;
@@ -296,7 +298,9 @@ function CardView({
       }
     } catch {
       if (!ctrl.signal.aborted)
-        setError("The illustration didn’t finish. You can try again or save your outfit grid.");
+        setError(privateSite
+          ? "The magazine page didn’t finish. You can try again or save your outfit grid."
+          : "The illustration didn’t finish. You can try again or save your outfit grid.");
     } finally {
       if (pending.current === ctrl) {
         pending.current = null;
@@ -317,12 +321,12 @@ function CardView({
       <div className="step-inner">
         <div className="bar">
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
-          {privateSite && <span className="meta">{showArt ? "AI illustration" : "Outfit grid"}</span>}
+          {privateSite && <span className="meta">{showArt ? "Magazine page" : "Outfit grid"}</span>}
         </div>
         <div className="step-body card-body">
           {!card && !gridError && (
             <p className="status" role="status">
-              {drawing ? "Illustrating your outfit…" : "Opening your outfit grid…"}
+              {drawing ? progressText : "Opening your outfit grid…"}
             </p>
           )}
           {gridError && !card && (
@@ -336,11 +340,11 @@ function CardView({
               <img
                 className={`card-img${privateSite || showArt ? " card-editorial" : ""}`}
                 src={card.url}
-                alt={`${showArt ? "Illustration" : "Photo grid"} for ${look.title}`}
+                alt={`${showArt ? (privateSite ? "Photo magazine page" : "Illustration") : "Photo grid"} for ${look.title}`}
               />
               {drawing && (
                 <figcaption className="sketch-note" role="status">
-                  Illustrating your outfit…
+                  {progressText}
                 </figcaption>
               )}
             </figure>
@@ -352,12 +356,12 @@ function CardView({
           </p>
         )}
         {privateSite && showArt && art && !art.checked && (
-          <p className="meta card-note">Compare the garment details with your outfit grid.</p>
+          <p className="meta card-note">Check the title and notes against your outfit grid.</p>
         )}
         <div className="step-foot card-foot">
           {privateSite && !drawing && (!art || showArt) && (
             <button type="button" className="quiet" onClick={() => void illustrate()}>
-              {showArt ? "Illustrate again" : "Illustrate this look"}
+              {showArt ? "Create another page" : "Create magazine page"}
             </button>
           )}
           {privateSite && art && !drawing && (
@@ -369,7 +373,7 @@ function CardView({
                 setShowArt(!showArt);
               }}
             >
-              {showArt ? "View outfit grid" : "View AI illustration"}
+              {showArt ? "View outfit grid" : "View magazine page"}
             </button>
           )}
           {!privateSite && !drawing && (

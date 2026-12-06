@@ -1,5 +1,5 @@
 // Run from the repo with: npx tsx server/scripts/sample-openai.ts [--fixtures-only | --media | --voice-only]
-// Run npm run build before --media, which exercises the Site illustrator and requires ffmpeg with flite.
+// Run npm run build before --media, which exercises the Site magazine renderer and requires ffmpeg with flite.
 // For a Cloud HTTP secret, use a Node runtime with NODE_USE_ENV_PROXY=1.
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
@@ -154,16 +154,16 @@ async function checkMedia(finalLook: Look, referenceTop: Sample) {
     OPENAI_EDITORIAL_MODEL: process.env.OPENAI_EDITORIAL_MODEL,
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   });
-  assert.equal(result.status, 200, "Site illustrator failed");
-  const illustration = z.object({
+  assert.equal(result.status, 200, "Magazine page failed");
+  const magazine = z.object({
     image: z.string().startsWith("data:image/jpeg;base64,"),
-    meta: z.object({ source: z.literal("ai"), passedChecks: z.number().int() }),
+    meta: z.object({ source: z.literal("ai"), garmentSource: z.literal("closet_photos"), passedChecks: z.number().int() }),
   }).parse(await result.json());
-  const finished = Buffer.from(illustration.image.split(",")[1], "base64");
+  const finished = Buffer.from(magazine.image.split(",")[1], "base64");
   const { width, height } = await sharp(finished).metadata();
   assert(width === 1080 && height === 1500, "Incorrect finished card size");
   await writeFile(join(output, "editorial.jpg"), finished);
-  console.log("Editorial garment and title check:", illustration.meta.passedChecks === 1 ? "passed" : "review the artwork");
+  console.log("Editorial garment and title check:", magazine.meta.passedChecks === 1 ? "passed" : "review the artwork");
 
   await checkDictation(output);
   console.log("Media checks passed. Outputs:", output);

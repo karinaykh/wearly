@@ -2,7 +2,7 @@
 
 ## Private OpenAI pilot
 
-This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The outfit opens as a framed grid of the actual garment photos. **Illustrate this look** sends one reference per selected piece to OpenAI for a newly composed fashion illustration. The grid and the AI illustration can each be viewed and saved. Opening the grid or revisiting an existing illustration uses zero image generations.
+This branch runs Wearly as an owner-only ChatGPT Site. Choose **or try a sample closet** on the welcome screen to load the 11 bundled pieces. The outfit opens as a framed grid of the actual garment photos. **Create magazine page** sends one reference per selected piece to OpenAI for a Tokyo fashion-magazine layout, lettering and scribbles. The Site places the actual closet photos into the areas chosen by the model. The grid and magazine page can each be viewed and saved. Opening the grid or revisiting a page during the same session uses zero image generations.
 
 Bag intake keeps a wider crop and the wider uploaded frame locally. **Repair strap** is available during review and on a saved bag. A full-strap reference can recover details visible in the photo. A missing section is an AI reconstruction. Choosing **Use repaired photo** applies the preview while retaining the original crop.
 

@@ -252,7 +252,7 @@ export function Editor({
             <>
               {import.meta.env.MODE === "sites" && (
                 <button type="button" className="quiet" onClick={() => onShare(current, true)}>
-                  Illustrate this look
+                  Create magazine page
                 </button>
               )}
               {previous ? (

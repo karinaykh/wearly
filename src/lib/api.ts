@@ -83,14 +83,16 @@ const post = (url: string, body: unknown, signal?: AbortSignal) =>
 
 interface CardResult {
   image: string;
-  meta?: { passedChecks?: number; source?: "ai" };
+  meta?: { passedChecks?: number; source?: "ai"; garmentSource?: "closet_photos" };
 }
 
-/** The private illustrator composes directly from the selected catalogue photos. */
+/** The private magazine page places each selected catalogue photo in an AI-designed layout. */
 export async function editorialCard(req: CardRequest, signal?: AbortSignal): Promise<CardResult> {
   if (import.meta.env.MODE === "sites") {
     const result = await parse<CardResult>(await post("/api/editorial/card", { ...req, count: 1 }, signal));
-    if (result.meta?.source !== "ai" || !result.image) throw new Error("The illustration was unavailable.");
+    if (result.meta?.source !== "ai" || result.meta.garmentSource !== "closet_photos" || !result.image) {
+      throw new Error("The photographic magazine page was unavailable.");
+    }
     return result;
   }
   const response = await parse<{ creativeDirection: string; publicOccasionLabel: string | null;

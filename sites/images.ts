@@ -73,12 +73,8 @@ export async function cleanedItem(bytes: Uint8Array) {
   return catalogue(await decodeRaster(bytes), 0);
 }
 
-export async function cardArtwork(bytes: Uint8Array) {
-  const art = await decodeRaster(bytes);
-  return {
-    art,
-    preview: await jpegUrl(fit(art.clone(), 720, 900, 1), 80),
-  };
+export function cardPreview(art: Image) {
+  return jpegUrl(fit(art.clone(), 720, 900, 1), 80);
 }
 
 export async function finishedCard(art: Image, palette: string[]) {

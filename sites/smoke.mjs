@@ -19,11 +19,20 @@ const top = wardrobe.find(i => i.id === "sample_top_01");
 const bag = wardrobe.find(i => i.id === "sample_bag_01");
 const slots = { top: top.id, bottom: "sample_bottom_02", shoes: "sample_shoes_02", bag: bag.id, layer: null, onePiece: null };
 const brief = { creativeDirection: "Soft page with a mustard centre.", annotations: [{ itemId: top.id, text: "Fine pleats" }], publicOccasionLabel: null };
-const flatArt = await sharp({ create: { width: 240, height: 300, channels: 3, background: "#faf9f6" } }).jpeg().toBuffer();
+const blankArt = await sharp({ create: { width: 240, height: 300, channels: 3, background: "#faf9f6" } }).png().toBuffer();
+const windows = [
+  [12, 52, 90, 95, "#ff00ff"], [142, 95, 74, 131, "#00ff00"],
+  [22, 187, 77, 65, "#00ffff"], [139, 12, 57, 71, "#ff0000"],
+];
+const photoPlate = await sharp(blankArt).composite(await Promise.all(windows.map(async ([left, top, width, height, background]) => ({
+  input: await sharp({ create: { width, height, channels: 3, background } }).png().toBuffer(), left, top,
+})))).png().toBuffer();
 const garment = await readFile(new URL(top.id + ".jpg", fixtures));
 let imageCalls = 0;
 let rejectArtwork = false;
 let imageOutage = false;
+let missingWindow = false;
+let sceneInPage = false;
 let checkBagCrop = false;
 if (!live) globalThis.fetch = async (endpoint, options) => {
   const path = new URL(endpoint).pathname;
@@ -35,6 +44,8 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     assert.equal(form.get("n"), "1");
     assert.ok(form.getAll("image[]").every(b => b instanceof Blob && b.size));
     if (form.get("model").endsWith("sunburst")) {
+      assert.match(form.get("prompt"), /actual closet photographs will be pasted/i);
+      assert.doesNotMatch(form.get("prompt"), /Draw every selected piece|Choose.*drawing medium/i);
       assert.equal(form.getAll("image[]").length, 4, "Exactly the four selected garment photos");
       const actual = await Promise.all(
         form.getAll("image[]").map(async (f) => Buffer.from(await f.arrayBuffer()).toString("base64")),
@@ -49,7 +60,7 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     } else if (form.get("prompt").includes("repair preview")) {
       assert.equal(form.getAll("image[]").length, 2, "A target bag crop and its wider reference");
     }
-    const image = form.get("model").endsWith("flare") ? garment : flatArt;
+    const image = form.get("model").endsWith("flare") ? garment : missingWindow ? blankArt : photoPlate;
     return Response.json({ data: [{ b64_json: image.toString("base64") }] });
   }
   if (path === "/v1/audio/transcriptions") {
@@ -68,8 +79,8 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     const next = styling.mode === "revise" ? { ...slots, shoes: "sample_shoes_01" } : slots;
     result = { status: "success", looks: [{ title: "Mustard After Dark", slots: next }] };
   } else if (user[0].text?.startsWith("Final outfit snapshot:")) result = brief;
-  else if (user[0].text?.startsWith("Check the illustrated outfit")) {
-    result = { missingOrChanged: rejectArtwork ? [top.name] : [], extraGarments: false, titleOk: true };
+  else if (user[0].text?.startsWith("Check the finished photographic page")) {
+    result = { missingOrChanged: rejectArtwork ? [top.name] : [], extraGarments: false, titleOk: true, hasPersonOrScene: sceneInPage, hasDrawnClothing: false };
   } else if (checkBagCrop) {
     result = { status: "accepted", imageType: "catalogue", items: [{ ...bag, box2d: [400, 150, 900, 850] }] };
   }
@@ -138,6 +149,7 @@ try {
     const notes = await ok("/api/editorial/brief", cardRequest);
     const drawing = await ok("/api/editorial/card", { ...cardRequest, count: 1 });
     assert.equal(drawing.meta.source, "ai");
+    assert.equal(drawing.meta.garmentSource, "closet_photos");
     assert.deepEqual(await size(drawing.image), [1080, 1500]);
     const swatch = await sharp(Buffer.from(drawing.image.split(",")[1], "base64"))
       .extract({ left: 96, top: 1418, width: 1, height: 1 })
@@ -169,6 +181,17 @@ try {
     );
     assert.equal((await call("/api/editorial/card", { ...cardRequest, items: pieces.slice(1) })).status, 400);
     assert.equal(imageCalls, 3);
+    missingWindow = true;
+    const absent = await call("/api/editorial/card", cardRequest);
+    assert.equal(absent.status, 502);
+    assert.equal((await absent.json()).code, "editorial_layout");
+    missingWindow = false;
+    sceneInPage = true;
+    const scene = await call("/api/editorial/card", cardRequest);
+    assert.equal(scene.status, 502);
+    assert.equal((await scene.json()).code, "editorial_style");
+    sceneInPage = false;
+    assert.equal(imageCalls, 5, "A rejected scene or layout never triggers a second paid render");
     imageOutage = true;
     assert.equal((await call("/api/editorial/card", legacy)).status, 502);
     imageOutage = false;
@@ -185,6 +208,6 @@ try {
     const audio = new FormData();
     audio.set("audio", new Blob(["fixture"], { type: "audio/webm" }), "sample.webm");
     assert.equal((await ok("/api/voice", audio)).text, "Please change my shoes.");
-    console.log("Offline Worker tests passed for intake, bag crop and repair, reference-only illustration, error handling, palette and dictation.");
+    console.log("Offline Worker tests passed for intake, bag crop and repair, photographic magazine pages, error handling, palette and dictation.");
   }
 } finally { globalThis.fetch = nativeFetch; }
