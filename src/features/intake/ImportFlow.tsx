@@ -259,7 +259,7 @@ export function ImportFlow({
               )}
               <Rail width={220} />
               <p className="status" role="status">
-                {elapsed < 25 ? "Finding your pieces…" : "Still working…"} <span>{elapsed}s</span>
+                {elapsed < 25 ? "Finding your pieces…" : "Still working…"}
               </p>
             </div>
             <p className="meta disclosure">{import.meta.env.MODE === "sites" ? "Photos are sent to OpenAI to identify the pieces." : "Photos are sent to Google's Gemini to identify the pieces."}</p>

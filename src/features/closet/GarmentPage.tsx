@@ -50,9 +50,12 @@ export function GarmentPage({
   ]
     .filter(Boolean)
     .map((s) => nice(s as string));
+  // The clean image is the default and needs no label; the three-dot menu offers the person's own shot.
+  const canCompare = Boolean(item.original) && item.representation !== "crop";
   const canStyle = ["tops", "bottoms", "dresses", "layers", "shoes", "bags"].includes(category);
 
   const [removing, setRemoving] = useState(false);
+  const [menu, setMenu] = useState(false);
   async function remove() {
     await db.items.delete(item.id);
     onClose();
@@ -63,14 +66,15 @@ export function GarmentPage({
       <div className="step-inner">
         <div className="bar">
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
-          <IconButton name="bin" label="Remove from closet" onClick={() => setRemoving(true)} size={17} />
+          <IconButton name="more" label="More" onClick={() => setMenu(true)} size={18} />
         </div>
         <div className="step-body garment">
           <button
             type="button"
             className="well garment-well"
-            disabled={!item.original || item.representation === "crop"}
+            disabled={!canCompare}
             aria-label={original ? "Show the clean image" : "Show your original photo"}
+            aria-pressed={canCompare ? original : undefined}
             onClick={() => setOriginal(!original)}
           >
             <BlobImage
@@ -117,13 +121,6 @@ export function GarmentPage({
               {facts.length ? " · " : ""}
               {facts.join(" · ")}
               {item.origin === "sample" ? " · sample" : ""}
-              {item.representation !== "crop" && (item.origin !== "sample" || item.representation === "repaired")
-                ? original
-                  ? " · your photo"
-                  : item.representation === "repaired"
-                    ? " · strap repaired by AI"
-                    : " · tidied by AI"
-                : ""}
             </p>
           </div>
         </div>
@@ -133,6 +130,34 @@ export function GarmentPage({
           </div>
         )}
       </div>
+      {menu && (
+        <div className="sheet-backdrop" onClick={() => setMenu(false)}>
+          <div className="sheet menu" role="dialog" aria-label="More" onClick={(e) => e.stopPropagation()}>
+            {canCompare && (
+              <button
+                type="button"
+                className="quiet"
+                onClick={() => {
+                  setMenu(false);
+                  setOriginal(!original);
+                }}
+              >
+                {original ? "See tidied photo" : "See original photo"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="quiet"
+              onClick={() => {
+                setMenu(false);
+                setRemoving(true);
+              }}
+            >
+              Remove from closet
+            </button>
+          </div>
+        </div>
+      )}
       {removing && (
         <Confirm
           line="Remove this piece from your closet?"

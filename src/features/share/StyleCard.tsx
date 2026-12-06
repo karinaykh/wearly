@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { editorialPage } from "./editorialPage";
+import { editorialPage, PageNotice } from "./editorialPage";
 import { SLOTS, type Look } from "../../../shared/contracts.ts";
 import { db } from "../../db/db";
 import { getCutout } from "../../lib/cutout";
 import { layoutFor } from "../../components/Board";
+import { HangingOutfit } from "./HangingOutfit";
 import { HANGER_OUTLINE } from "../../components/hangerPath";
 import { Icon, IconButton } from "../../components/Icon";
 import { StillHanger } from "../../components/Rail";
@@ -145,7 +146,9 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
   const [drawing, setDrawing] = useState(false);
   const [run, setRun] = useState(0);
   const slug = look.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "look";
-  const image = editorial ?? grid;
+  // The photo grid is only the fallback: it appears if the page could not be made, never while it is being made.
+  const image = editorial ?? (error ? grid : null);
+  const waiting = drawing;
   const kind = editorial ? "editorial" : "diary";
 
   useLayoutEffect(() => {
@@ -168,14 +171,14 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
     editorialPage(look, run > 0, ctrl.signal, () => setDrawing(true))
       .then(blob => { if (!ctrl.signal.aborted) setEditorial(blob); })
       .catch(cause => {
-        if (!ctrl.signal.aborted) setError(cause instanceof Error ? cause.message : "Couldn't sketch this page.");
+        if (!ctrl.signal.aborted) setError(cause instanceof PageNotice ? cause.message : "Couldn't get this look ready.");
       })
       .finally(() => { if (!ctrl.signal.aborted) setDrawing(false); });
     return () => ctrl.abort();
   }, [look, run]);
 
   useLayoutEffect(() => {
-    if (!image) return;
+    if (!image) return setCard(null);
     const url = URL.createObjectURL(image);
     const name = kind === "editorial" ? `${slug}-wearly-editorial.jpg` : `${slug}-wearly.png`;
     setCard({ kind, url, file: new File([image], name, { type: image.type }) });
@@ -196,30 +199,30 @@ export function StyleCard({ look, onClose }: { look: Look; onClose: () => void }
           <IconButton name="back" label="Back" onClick={onClose} size={17} />
         </div>
         <div className="step-body card-body">
-          {gridFailed && !card && (
+          {gridFailed && error && !card && !waiting && (
             <div className="notice">
               <StillHanger />
               <p className="empty-line">We couldn't create the image.</p>
             </div>
           )}
-          {card && (
-            <figure className={`card-fig${drawing ? " sketching" : ""}`}>
+          {waiting && (
+            <div className="card-wait">
+              <HangingOutfit look={look} />
+              <p className="sketch-note" role="status">
+                Getting your look ready…
+              </p>
+            </div>
+          )}
+          {card && !waiting && (
+            <figure className="card-fig">
               <img key={card.url} className={`card-img card-${card.kind}`} src={card.url} alt={`Style Card for ${look.title}`} />
-              {/* One card: your pieces are laid out at once, then the finished magazine page settles in over them. */}
-              {drawing && (
-                <figcaption className="sketch-note" role="status">
-                  Wearly is sketching your page…
-                </figcaption>
-              )}
             </figure>
           )}
         </div>
-        {error && <p className="meta card-note" role="status">{error}</p>}
-        {(card || error) && (
+        {error && !waiting && <p className="meta card-note" role="status">{error}</p>}
+        {(card || error) && !waiting && (
           <div className="step-foot card-foot">
-            {!drawing && (
-              <IconButton name="rotate" label="Sketch another version" size={20} onClick={redraw} />
-            )}
+            <IconButton name="rotate" label="Make another version" size={20} onClick={redraw} />
             {card && (
               <a className="ico" href={card.url} download={card.file.name} aria-label="Save image">
                 <Icon name="download" size={22} />

@@ -3,6 +3,9 @@ import { db, dataUrlToBlob, type ClosetItem } from "../../db/db";
 import { editorialCard } from "../../lib/api";
 import { outfitReferences } from "./outfitReferences";
 
+/** A failure the person can act on; its message is written for them. Anything else gets one plain line. */
+export class PageNotice extends Error {}
+
 const demoPages = new Map<string, Blob>();
 const pending = new Map<string, Promise<Blob>>();
 
@@ -26,7 +29,7 @@ export async function editorialPage(look: Look, redraw: boolean, signal: AbortSi
   const rows = await db.items.bulkGet(ids);
   const items = rows.filter((row): row is ClosetItem => !!row);
   signal.throwIfAborted();
-  if (items.length !== ids.length) throw new Error("One piece was removed. Swap it before sketching a page.");
+  if (items.length !== ids.length) throw new PageNotice("One piece was removed. Swap it, then try again.");
 
   if (import.meta.env.MODE !== "sites") {
     const key = SLOTS.map(slot => look.slots[slot] ?? "").join("|") + look.title;

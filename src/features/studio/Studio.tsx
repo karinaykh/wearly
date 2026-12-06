@@ -340,7 +340,7 @@ export function Studio({
       </div>
       {choosing && (
         <div className="sheet-backdrop" onClick={() => setChoosing(false)}>
-          <div className="sheet" role="dialog" aria-label="Choose a piece to build around" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet pick-sheet" role="dialog" aria-label="Choose a piece to build around" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
               <div className="chips sheet-chips" role="tablist" aria-label="Category">
                 {["all", ...new Set(items.map((i) => i.category))].map((c) => (
