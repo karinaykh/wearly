@@ -1,5 +1,5 @@
 // Exercise the deployable Worker using the bundled sample closet. Default mode is offline.
-// --live checks a real outfit and a shoe swap, with a key available only in the server environment.
+// --live checks recognition, cleanup, styling and an Editorial using only the bundled sample garments.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
@@ -9,11 +9,11 @@ import worker from "../dist/server/index.js";
 const live = process.argv.includes("--live");
 if (live) assert(process.env.OPENAI_API_KEY, "Live mode requires the Wearly test key");
 const env = { OPENAI_API_KEY: live ? process.env.OPENAI_API_KEY : "test-only",
-  DB: localUsageDB(),
+  DB: localUsageDB(live ? process.env.WEARLY_SAMPLE_LEDGER : undefined),
   ASSETS: { fetch: () => new Response("sample asset") } };
 const nativeFetch = globalThis.fetch;
 const fixtures = new URL("../public/sample-wardrobe/", import.meta.url);
-const { items } = JSON.parse(await readFile(new URL("manifest.json", fixtures)));
+const { items, lookbookExample } = JSON.parse(await readFile(new URL("manifest.json", fixtures)));
 const wardrobe = await Promise.all(items.map(async ({ image: _image, thumb: _thumb, ...item }) => ({
   ...item, thumb: "data:image/jpeg;base64," + (await readFile(new URL(item.id + "_t.jpg", fixtures))).toString("base64"),
 })));
@@ -27,6 +27,7 @@ const p10 = await readFile(new URL("../server/prompts/p10.md", import.meta.url),
 const darkStrip = await sharp({ create: { width: 22, height: 90, channels: 3, background: "#342d26" } }).png().toBuffer();
 const clippedArt = await sharp(blankArt).composite([{ input: darkStrip, left: 0, top: 90 }]).png().toBuffer();
 const garment = await readFile(new URL(top.id + ".jpg", fixtures));
+const browsers = new Map();
 let imageCalls = 0;
 let rejectArtwork = false;
 let imageOutage = false;
@@ -38,6 +39,7 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
   const path = new URL(endpoint).pathname;
   assert.equal(new URL(endpoint).origin, "https://api.openai.com");
   assert.equal(options.redirect, "manual");
+  if (path === "/v1/responses/input_tokens") return Response.json({ input_tokens: 2500 });
   if (path === "/v1/images/edits") {
     imageCalls++;
     const form = options.body;
@@ -65,15 +67,17 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
       assert.equal(form.getAll("image[]").length, 2, "A target bag crop and its wider reference");
     }
     const image = form.get("model").endsWith("flare") ? garment : clippedArtwork ? clippedArt : blankArt;
-    return Response.json({ data: [{ b64_json: image.toString("base64") }] });
+    return Response.json({ data: [{ b64_json: image.toString("base64") }], usage: { input_tokens: 1500, output_tokens: 1100 } });
   }
   if (path === "/v1/audio/transcriptions") {
     assert.equal(options.body.get("model"), "gpt-transcribe");
-    return Response.json({ text: "Please change my shoes." });
+    return Response.json({ text: "Please change my shoes.", usage: { type: "duration", seconds: 1 } });
   }
   assert.equal(path, "/v1/responses");
   const req = JSON.parse(options.body);
   assert.equal(req.store, false);
+  assert.equal(req.service_tier, "default");
+  assert.equal(req.max_output_tokens, 8192);
   const user = req.input[0].content;
   assert(user.at(-1).text.includes("JSON"));
   let result;
@@ -94,13 +98,17 @@ if (!live) globalThis.fetch = async (endpoint, options) => {
     { ...top, box2d: [40, 120, 920, 900], displayRotationDegrees: 90 },
     { ...bag, box2d: twoPieces ? [100, 100, 900, 850] : [0, 100, 900, -20] },
   ] };
-  return Response.json({ status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(result) }] }] });
+  return Response.json({ status: "completed", usage: { input_tokens: 2500, output_tokens: 350 },
+    output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(result) }] }] });
 };
 async function call(path, body, settings = env, account = "sample-tester", requestId = crypto.randomUUID()) {
   const params = body === undefined ? {} : body instanceof FormData ? { method: "POST", body }
     : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const headers = new Headers(params.headers);
-  if (account) headers.set("oai-authenticated-user-id", account);
+  if (account) {
+    if (!browsers.has(account)) browsers.set(account, crypto.randomUUID());
+    headers.set("X-Wearly-Browser", browsers.get(account));
+  }
   headers.set("Idempotency-Key", requestId);
   return worker.fetch(new Request("https://wearly.example" + path, { ...params, headers }), settings);
 }
@@ -127,8 +135,24 @@ try {
   assert(next && next.slots.shoes && next.slots.shoes !== look.slots.shoes);
   assert.deepEqual({ ...next.slots, shoes: null }, { ...look.slots, shoes: null });
   console.log((live ? "Live" : "Offline") + " Worker style and shoe-only revision passed for the sample closet.");
-  if (!live) {
-    assert.equal((await call("/api/style", { userId: "untrusted-account" }, env, "")).status, 401);
+  if (live) {
+    const photo = new FormData();
+    photo.set("image", new Blob([garment], { type: "image/jpeg" }), "sample-top.jpg");
+    const recognised = await ok("/api/intake/analyse", photo);
+    assert(recognised.items.length > 0);
+    const tidy = await ok("/api/intake/enhance", recognised.items[0]);
+    assert(tidy.image.startsWith("data:image/"));
+    console.log("The guest sample upload was recognised and tidied.");
+    const references = await Promise.all(items.filter(i => Object.values(lookbookExample.look.slots).includes(i.id))
+      .map(async i => ({ ...i, image: "data:image/jpeg;base64," + (await readFile(new URL(i.id + ".jpg", fixtures))).toString("base64") })));
+    const page = await ok("/api/editorial/card", { look: lookbookExample.look, items: references, count: 1 });
+    assert.equal(page.meta.source, "ai");
+    assert.equal(page.meta.passedChecks, 1);
+    const { width, height } = await sharp(Buffer.from(page.image.split(",")[1], "base64")).metadata();
+    assert.deepEqual([width, height], [1080, 1500]);
+    console.log("Generated a fresh 1080×1500 Mustard Contrast Editorial from the sample photos as a guest.");
+  } else {
+    assert.equal((await call("/api/style", { userId: "untrusted-account" }, env, "")).status, 400);
     assert.equal((await call("/api/style", style, { ...env, DB: undefined })).status, 503);
     const form = new FormData();
     form.set("image", new Blob([garment], { type: "image/jpeg" }), "top.jpg");
@@ -222,7 +246,12 @@ try {
     assert.deepEqual(await size(repair.image), [768, 1024]);
     assert.equal(repair.meta.promptVersion, "bag-strap-v2");
     const audio = new FormData();
-    audio.set("audio", new Blob(["fixture"], { type: "audio/webm" }), "sample.webm");
+    const wav = Buffer.alloc(44 + 16000);
+    wav.write("RIFF"); wav.writeUInt32LE(wav.length - 8, 4); wav.write("WAVEfmt ", 8);
+    wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+    wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28); wav.writeUInt16LE(2, 32);
+    wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(16000, 40);
+    audio.set("audio", new Blob([wav], { type: "audio/wav" }), "sample.wav");
     assert.equal((await ok("/api/voice", audio)).text, "Please change my shoes.");
     console.log("Offline Worker tests passed for intake, bag crop and repair, photographic magazine pages, error handling, palette and dictation.");
 
@@ -246,6 +275,20 @@ try {
     assert.equal((await call("/api/editorial/card", cardRequest, env, "budget-check")).status, 429);
     assert.equal(imageCalls, renders + 1);
     assert.equal((await call("/api/editorial/card", cardRequest, env, "second-tester")).status, 200);
-    console.log("Worker enforced signed-in identity, ten per-garment tidies, three Editorial images, account isolation and idempotent retries.");
+    console.log("Guest Worker enforced ten per-garment tidies, three daily Editorials per browser and idempotent retries.");
+    await env.DB.prepare("UPDATE beta_monthly_spend SET used_micros = 10000000 WHERE month = ?")
+      .bind(new Date().toISOString().slice(0, 7)).run();
+    globalThis.fetch = () => assert.fail("A full budget must block dispatch");
+    for (const [path, body] of [
+      ["/api/intake/analyse", form], ["/api/intake/enhance", crop], ["/api/style", style],
+      ["/api/style/revise", {}], ["/api/editorial/brief", cardRequest],
+      ["/api/editorial/card", cardRequest], ["/api/voice", audio],
+    ]) {
+      const denied = await call(path, body, env, "fresh-browser");
+      assert.equal(denied.status, 429);
+      assert.equal((await denied.json()).code, "beta_monthly_limit");
+    }
+    assert.equal((await call("/sample-wardrobe/manifest.json")).status, 200);
+    console.log("The shared monthly cutoff stopped all seven AI routes before dispatch and kept the sample closet available.");
   }
 } finally { globalThis.fetch = nativeFetch; env.DB.close(); }

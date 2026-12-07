@@ -1,24 +1,18 @@
 import type { Part, Stylist } from "../server/workflows/runtime.ts";
-import { bytes64 } from "./images.ts";
+import { boundedEditReference, bytes64 } from "./images.ts";
+import { ApiProblem } from "./problem.ts";
+import { imageCharge, MAX_OUTPUT_TOKENS, textCharge, voiceCharge, withBudget } from "./budget.ts";
+import type { UsageDB } from "./testerUsage.ts";
+import { meterRecording } from "./recording.ts";
 
 export interface ModelSettings {
   OPENAI_API_KEY?: string;
+  WEARLY_BUDGET_OPENING?: string;
   OPENAI_STYLING_MODEL?: string;
   OPENAI_VISION_MODEL?: string;
   OPENAI_CLEANUP_MODEL?: string;
   OPENAI_EDITORIAL_MODEL?: string;
   OPENAI_TRANSCRIPTION_MODEL?: string;
-}
-
-export class ApiProblem extends Error {
-  constructor(readonly status: number, readonly code: string, message: string, readonly retryable = false) {
-    super(message);
-  }
-  get kind() {
-    if (this.code === "ai_not_configured") return "not_configured";
-    if (this.code === "ai_busy") return "rate_limited";
-    return "provider";
-  }
 }
 
 export function imagePart(url: string): Part {
@@ -27,14 +21,14 @@ export function imagePart(url: string): Part {
   return { inlineData: { mimeType: match[1], data: match[2] } };
 }
 
-export function openAI(env: ModelSettings, requestSignal: AbortSignal | undefined) {
+export function openAI(env: ModelSettings & { DB: UsageDB }, requestSignal: AbortSignal | undefined) {
   const vision = env.OPENAI_VISION_MODEL || "gpt-6.1-terra";
   const model = env.OPENAI_STYLING_MODEL || "gpt-6.2-sol";
   const cleanup = env.OPENAI_CLEANUP_MODEL || "gpt-image-2.6-flare";
   const editorial = env.OPENAI_EDITORIAL_MODEL || "gpt-image-2.6-sunburst";
   const transcription = env.OPENAI_TRANSCRIPTION_MODEL || "gpt-transcribe";
 
-  async function post(endpoint: "responses" | "images/edits" | "audio/transcriptions", body: string | FormData, timeout: number) {
+  async function post(endpoint: "responses" | "responses/input_tokens" | "images/edits" | "audio/transcriptions", body: string | FormData, timeout: number) {
     if (!env.OPENAI_API_KEY) throw new ApiProblem(503, "ai_not_configured", "The Site owner can enable the stylist in Wearly’s secret settings.");
     const headers = new Headers({ Authorization: "Bearer " + env.OPENAI_API_KEY });
     if (typeof body === "string") headers.set("Content-Type", "application/json");
@@ -78,10 +72,15 @@ export function openAI(env: ModelSettings, requestSignal: AbortSignal | undefine
       ? { type: "input_image", image_url: "data:" + p.inlineData.mimeType + ";base64," + p.inlineData.data, detail: "high" }
       : { type: "input_text", text: p.text || "" });
     content.push({ type: "input_text", text: "Return the specified JSON object." });
-    const reply = await post("responses", JSON.stringify({
-      model: selected, store: false, instructions: system, input: [{ role: "user", content }],
+    const input = {
+      model: selected, instructions: system, input: [{ role: "user", content }],
       reasoning: { effort: "low" }, text: { format: { type: "json_object" } },
-    }), timeoutMs ?? 100_000) as {
+    };
+    const tokens = await post("responses/input_tokens", JSON.stringify(input), 25_000);
+    const charge = textCharge(selected, tokens.input_tokens);
+    const reply = await withBudget(env.DB, charge, () => post("responses", JSON.stringify({
+      ...input, store: false, service_tier: "default", max_output_tokens: MAX_OUTPUT_TOKENS,
+    }), timeoutMs ?? 100_000), env.WEARLY_BUDGET_OPENING) as {
       status?: string; output?: { type: string; content?: { type: string; text?: string }[] }[];
     };
     const value = reply.output?.filter(o => o.type === "message").flatMap(o => o.content ?? [])
@@ -106,20 +105,24 @@ export function openAI(env: ModelSettings, requestSignal: AbortSignal | undefine
     for (const { inlineData } of parts) {
       if (!inlineData?.data || !inlineData.mimeType) continue;
       const type = inlineData.mimeType;
-      form.append("image[]", new Blob([bytes64(inlineData.data)], { type }), "garment-" + (++index) + "." + type.split("/")[1]);
+      const photo = await boundedEditReference(bytes64(inlineData.data), type);
+      form.append("image[]", photo, "garment-" + (++index) + ".jpeg");
     }
-    const reply = await post("images/edits", form, 240_000) as { data?: { b64_json?: string }[] };
+    const charge = imageCharge(selected, String(form.get("prompt")), index);
+    const reply = await withBudget(env.DB, charge, () => post("images/edits", form, 240_000), env.WEARLY_BUDGET_OPENING) as { data?: { b64_json?: string }[] };
     const encoded = reply.data?.[0]?.b64_json;
     if (!encoded) throw new ApiProblem(502, "ai_bad_response", "The image did not finish. Please try again.", true);
     return { bytes: bytes64(encoded), model: selected };
   }
 
-  async function transcribe(audio: Blob, filename: string) {
+  async function transcribe(file: Blob) {
+    const { audio, filename, maximumSeconds } = await meterRecording(file);
     const form = new FormData();
     form.set("model", transcription);
     form.set("prompt", "A brief spoken instruction in a wardrobe styling app. Transcribe in the original language.");
     form.set("file", audio, filename);
-    const reply = await post("audio/transcriptions", form, 45_000) as { text?: unknown };
+    const reply = await withBudget(env.DB, voiceCharge(transcription, maximumSeconds),
+      () => post("audio/transcriptions", form, 45_000), env.WEARLY_BUDGET_OPENING) as { text?: unknown };
     if (typeof reply.text !== "string") throw new ApiProblem(502, "ai_bad_response", "Couldn't hear that just now. Try again, or type your request.", true);
     return { text: reply.text.replace(/\s+/g, " ").trim().slice(0, 1000) };
   }

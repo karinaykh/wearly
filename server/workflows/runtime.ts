@@ -25,5 +25,7 @@ export function fail(res: Reply, status: number, code: string, message: string, 
 }
 
 export function errorKind(err: unknown) {
+  // The hosted Worker returns its shared spend limit with its original HTTP status.
+  if (err instanceof Error && "code" in err && err.code === "beta_monthly_limit") throw err;
   return err instanceof Error && "kind" in err ? err.kind : "provider";
 }

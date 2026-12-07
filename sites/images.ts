@@ -1,6 +1,7 @@
 import { Image } from "imagescript";
 import { ART_H, CARD_H, CARD_W, footerLayers } from "../server/lib/cardLayout.ts";
 import type { ModelItem } from "../server/workflows/intake.ts";
+import { ApiProblem } from "./problem.ts";
 
 const BG = 0xf2f0edff;
 
@@ -37,6 +38,16 @@ export async function jpegUrl(image: Image, quality: number) {
 export async function normalize(source: Uint8Array, maxEdge: number) {
   const image = fit(await decodeRaster(source), maxEdge, maxEdge, 1);
   return new Image(image.width, image.height).fill(0xffffffff).composite(image);
+}
+
+export async function boundedEditReference(bytes: Uint8Array<ArrayBuffer>, type: string) {
+  const image = await decodeRaster(bytes).catch(() => {
+    throw new ApiProblem(415, "unreadable_image", "That photo could not be read.");
+  });
+  if (type === "image/jpeg" && bytes[0] === 255 && bytes[1] === 216 && Math.max(image.width, image.height) <= 1280)
+    return new Blob([bytes], { type });
+  const bounded = fit(image, 1280, 1280, 1);
+  return new Blob([new Uint8Array(await bounded.encodeJPEG({ quality: 90 }))], { type: "image/jpeg" });
 }
 
 async function catalogue(item: Image, inset: number, maxScale = Infinity) {

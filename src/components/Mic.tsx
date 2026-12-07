@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./Icon";
+import { betaFetch } from "../lib/betaFetch";
 
 type State = "idle" | "recording" | "working" | "denied";
 
@@ -52,7 +53,7 @@ export function Mic({
         try {
           const form = new FormData();
           form.append("audio", blob, type.includes("mp4") || type.includes("aac") ? "speech.m4a" : "speech.webm");
-          const res = await fetch("/api/voice", { method: "POST", body: form });
+          const res = await betaFetch("/api/voice", { method: "POST", body: form });
           const body = (await res.json().catch(() => null)) as { text?: string; message?: string } | null;
           if (res.ok && body?.text?.trim()) onText(body.text.trim());
           else onError?.(res.ok ? "I couldn't make out any words. Try again." : body?.message || "I couldn't hear that. Try again.");

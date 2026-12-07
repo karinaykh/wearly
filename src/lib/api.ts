@@ -1,4 +1,5 @@
 import type { AnalyseResponse, ApiError, StyleRequest, StyleResponse } from "../../shared/contracts.ts";
+import { betaFetch } from "./betaFetch";
 
 export class ApiFailure extends Error {
   constructor(message: string, readonly retryable: boolean, readonly code?: string) {
@@ -28,12 +29,12 @@ export async function analysePhoto(image: Blob, hint?: string, signal?: AbortSig
   const form = new FormData();
   form.append("image", image, "photo.jpg");
   if (hint) form.append("hint", hint);
-  return parse(await fetch("/api/intake/analyse", { method: "POST", body: form, signal }));
+  return parse(await betaFetch("/api/intake/analyse", { method: "POST", body: form, signal }));
 }
 
 export async function requestLooks(req: StyleRequest, signal?: AbortSignal): Promise<StyleResponse> {
   return parse(
-    await fetch("/api/style", {
+    await betaFetch("/api/style", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(req),
@@ -52,7 +53,7 @@ export async function restyle(
   signal?: AbortSignal,
 ): Promise<StyleResponse> {
   return parse(
-    await fetch("/api/style/revise", {
+    await betaFetch("/api/style/revise", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -83,7 +84,7 @@ export interface CardRequest {
 function post(url: string, body: unknown, signal?: AbortSignal, requestId?: string) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (requestId) headers.set("Idempotency-Key", requestId);
-  return fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
+  return betaFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal });
 }
 
 interface CardResult {

@@ -38,8 +38,7 @@ createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://" + req.headers.host);
     const method = req.method;
-    // A fixed local account keeps preview limits realistic. The deployed Worker trusts only Sites dispatch.
-    const options = { method, headers: { ...req.headers, "oai-authenticated-user-id": "local-preview" }, duplex: "half" };
+    const options = { method, headers: req.headers, duplex: "half" };
     if (method !== "GET" && method !== "HEAD") options.body = Readable.toWeb(req);
     const response = await worker.fetch(new Request(url, options), { ...process.env, ASSETS, DB });
     res.writeHead(response.status, Object.fromEntries(response.headers));

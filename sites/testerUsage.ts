@@ -1,4 +1,4 @@
-import { ApiProblem } from "./openai.ts";
+import { ApiProblem } from "./problem.ts";
 
 // D1's SQL surface used by the Worker and the local SQLite runner.
 interface Statement {

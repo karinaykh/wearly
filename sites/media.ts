@@ -9,7 +9,8 @@ import p04 from "../server/prompts/p04.md";
 import p10 from "../server/prompts/p10.md";
 import { bytes64, cardPreview, cleanedItem, cropItem, decodeRaster, finishedCard, jpegUrl, normalize } from "./images.ts";
 import { edgePixels } from "../server/lib/cardLayout.ts";
-import { ApiProblem, imagePart, type openAI } from "./openai.ts";
+import { imagePart, type openAI } from "./openai.ts";
+import { ApiProblem } from "./problem.ts";
 
 type AI = ReturnType<typeof openAI>;
 
@@ -175,5 +176,5 @@ export async function voice(form: FormData, ai: AI) {
   if (audio.size > 2 * 1024 * 1024) throw new ApiProblem(413, "audio_too_large", "That recording is too long. Keep it under about 30 seconds.");
   const ext = audioTypes[audio.type.split(";")[0].trim().toLowerCase()];
   if (!ext) throw new ApiProblem(415, "unsupported_type", "That recording format isn't supported.");
-  return ai.transcribe(audio, "speech." + ext);
+  return ai.transcribe(audio);
 }

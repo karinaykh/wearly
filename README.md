@@ -1,6 +1,6 @@
 # wearly.
 
-## Invite-only Wearly tester Site
+## Wearly Beta
 
 Choose **or try a sample closet** to load 24 bundled pieces. The bookmark saves the outfit to Lookbook. The share arrow opens its Style Card with a locally rendered OOTD. Select **Editorial** for a magazine page made with the original Tokyo prompt and individual garment photos. Both versions can be saved or shared.
 
@@ -8,11 +8,11 @@ Bag uploads use the wider source photo during ordinary catalogue tidying. When i
 
 The closet, Lookbook and cached Editorials live in this browser’s IndexedDB. The Worker sends selected photos and wardrobe inputs to OpenAI using the Site’s own server-side `OPENAI_API_KEY`.
 
-Each signed-in tester can AI-tidy 10 new garments and generate 3 Editorial images per UTC day. A photo with several pieces uses one tidy for each successfully cleaned piece. Original crops remain available when tidying reaches its limit. The sample, OOTDs, saves, shares and cached pages use no daily image allowance.
+Each browser can AI-tidy 10 new garments and generate 3 Editorial images per UTC day. Opening the sample closet, its finished Editorial, an OOTD, or a cached image is free. Clearing all Site data resets the local browser identifier.
 
-Sites supplies the stable account ID. D1 stores usage counters and opaque request IDs. Concurrent jobs reserve capacity before generation, completed requests cannot render twice, and failed jobs release their reservation. Abandoned reservations expire after 20 minutes. Paid routes also have per-account safety ceilings of 120 attempts per five-minute window and 250 per UTC day, including at most 30 recognition attempts, 30 tidy attempts and 9 Editorial image attempts. The Worker build packages the D1 migrations under `dist/.openai/drizzle/`.
+The Site shares a US$10 model budget per UTC calendar month. D1 reserves the maximum charge before each model call and settles it from the provider's reported usage. Missing usage and lost replies keep their reservation. Each billable step in an Editorial uses the same counter. The browser ID is separate from the closet and groups usage only. D1 stores counters and opaque request IDs. Concurrent image jobs reserve daily slots before generation, completed requests cannot render twice, and failed jobs release their daily slot.
 
-Run `npm ci`, `npm run typecheck` and `npm run build`. Run `node --import tsx --test sites/tester-usage.test.mjs` for the SQLite quota checks and `node sites/smoke.mjs` for the offline Worker and sample closet checks. `npm start` serves the build using a local SQLite ledger and a single local preview account.
+Run `npm ci`, `npm run typecheck` and `npm run build`. Run `node --import tsx --test sites/*.test.*` for the quota and cache checks and `node sites/smoke.mjs` for the offline guest sample closet. `npm start` serves the build with a local SQLite ledger.
 
 ## Original hackathon demo
 

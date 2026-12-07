@@ -6,7 +6,9 @@ import type { Reply } from "../server/workflows/runtime.ts";
 import p07 from "../server/prompts/p07.md";
 import p09 from "../server/prompts/p09.md";
 import { analyse, card, enhance, magazineSnapshot, voice } from "./media.ts";
-import { ApiProblem, openAI, type ModelSettings } from "./openai.ts";
+import { openAI, type ModelSettings } from "./openai.ts";
+import { ApiProblem } from "./problem.ts";
+import { checkMonthlyBudget } from "./budget.ts";
 import { admitAttempt, imageRequestId, UsageProblem, withImageQuota, type UsageDB } from "./testerUsage.ts";
 
 interface Environment extends ModelSettings {
@@ -74,9 +76,15 @@ async function serve(req: Request, env: Environment) {
   const origin = req.headers.get("Origin");
   if ((origin && origin !== url.origin) || req.headers.get("Sec-Fetch-Site") === "cross-site")
     throw new ApiProblem(403, "wrong_origin", "Open Wearly to make this request.");
-  const account = req.headers.get("oai-authenticated-user-id")?.trim();
-  if (!account) throw new ApiProblem(401, "sign_in_required", "Sign in to this Site to use the stylist.");
+  const browser = req.headers.get("X-Wearly-Browser");
+  if (browser !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(browser))
+    throw new ApiProblem(400, "invalid_browser", "Open Wearly to make this request.");
+  // A guest identifier only groups usage. This Site serves no private records by browser ID.
+  // Already-open older clients can finish their requests with their Sites identity.
+  const account = browser ? "browser:" + browser.toLowerCase() : req.headers.get("oai-authenticated-user-id")?.trim();
+  if (!account) throw new ApiProblem(400, "browser_required", "Open Wearly to make this request.");
   if (!env.DB) throw new ApiProblem(503, "usage_unavailable", "The stylist is unavailable. Please try again.", true);
+  await checkMonthlyBudget(env.DB);
   const ai = openAI(env, req.signal);
   if (path !== "/api/intake/enhance" && path !== "/api/editorial/card") {
     await admitAttempt(env.DB, account, path === "/api/intake/analyse" ? "recognition" : "other");

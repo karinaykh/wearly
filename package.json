@@ -30,6 +30,7 @@
     "dexie": "^4.4.7",
     "express": "^5.3.0",
     "imagescript": "4.2.1",
+    "mediabunny": "1.66.5",
     "multer": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

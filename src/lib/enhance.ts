@@ -1,4 +1,5 @@
 import { blobToJpeg } from "./image";
+import { betaFetch } from "./betaFetch";
 import { parse } from "./api";
 import type { Category } from "../../shared/contracts.ts";
 
@@ -25,7 +26,7 @@ async function call(input: EnhanceInput): Promise<EnhanceResult> {
   const sourceImage = reference ? await blobToJpeg(reference, 1280) : undefined;
   const headers = new Headers({ "Content-Type": "application/json" });
   if (import.meta.env.MODE === "sites") headers.set("Idempotency-Key", crypto.randomUUID());
-  const res = await fetch("/api/intake/enhance", {
+  const res = await betaFetch("/api/intake/enhance", {
     method: "POST",
     headers,
     body: JSON.stringify({ ...item, sourceImage }),
